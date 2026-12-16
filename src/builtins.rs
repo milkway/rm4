@@ -92,11 +92,11 @@ fn name(args: &[Arg]) -> String {
 fn check_args(e: &mut Engine, args: &[Arg], min: usize, max: Option<usize>) -> Flow<bool> {
     let n = args.len() - 1;
     if n < min {
-        e.warn(&format!("too few arguments to builtin `{}'", name(args)))?;
+        e.warn_args(&format!("too few arguments to builtin `{}'", name(args)))?;
         return Ok(false);
     }
     if max.is_some_and(|m| n > m) {
-        e.warn(&format!(
+        e.warn_args(&format!(
             "excess arguments to builtin `{}' ignored",
             name(args)
         ))?;
@@ -135,9 +135,10 @@ fn numeric(e: &mut Engine, args: &[Arg], n: usize) -> Option<i32> {
         _ => false,
     };
     let digits = i;
-    let mut value: i64 = 0;
+    // as a C long, which then loses its upper half
+    let mut value: i128 = 0;
     while let Some(d) = text.get(i).filter(|d| d.is_ascii_digit()) {
-        value = value.saturating_mul(10).saturating_add((d - b'0') as i64);
+        value = (value * 10 + (d - b'0') as i128).min(1 << 70);
         i += 1;
     }
     if i == digits || i != text.len() {
@@ -153,7 +154,14 @@ fn numeric(e: &mut Engine, args: &[Arg], n: usize) -> Option<i32> {
     if negative {
         value = -value;
     }
-    Some(value as i32)
+    if value > i64::MAX as i128 || value < i64::MIN as i128 {
+        e.error(&format!(
+            "numeric overflow detected in builtin `{}'",
+            name(args)
+        ));
+        value = value.clamp(i64::MIN as i128, i64::MAX as i128);
+    }
+    Some(value as i64 as i32)
 }
 
 fn int_text(v: i32) -> Out {
@@ -247,7 +255,7 @@ fn m4_ifelse(e: &mut Engine, args: &[Arg]) -> Out {
     }
     let mut rest = &args[1..];
     if !(rest.len() + 2).is_multiple_of(3) && rest.len() % 3 == 2 {
-        e.warn(&format!(
+        e.warn_args(&format!(
             "excess arguments to builtin `{}' ignored",
             name(args)
         ))?;
@@ -280,6 +288,10 @@ fn m4_shift(e: &mut Engine, args: &[Arg]) -> Out {
 
 fn m4_indir(e: &mut Engine, args: &[Arg]) -> Out {
     if !check_args(e, args, 1, None)? {
+        return Ok(None);
+    }
+    if matches!(args[1], Arg::Builtin(_)) {
+        e.warn(&format!("{}: invalid macro name ignored", name(args)))?;
         return Ok(None);
     }
     let Some(def) = e.lookup(arg(args, 1)).cloned() else {
@@ -345,12 +357,17 @@ fn m4_dnl(e: &mut Engine, args: &[Arg]) -> Out {
 
 fn m4_m4wrap(e: &mut Engine, args: &[Arg]) -> Out {
     if check_args(e, args, 1, None)? {
-        let text = args[1..]
-            .iter()
-            .map(|a| a.text())
-            .collect::<Vec<_>>()
-            .join(&b' ');
-        e.wrapped.push(text);
+        let text = if e.traditional {
+            args[1].text().to_vec()
+        } else {
+            args[1..]
+                .iter()
+                .map(|a| a.text())
+                .collect::<Vec<_>>()
+                .join(&b' ')
+        };
+        let at = e.here();
+        e.wrapped.push((text, at));
     }
     Ok(None)
 }
@@ -433,24 +450,26 @@ fn m4_undivert(e: &mut Engine, args: &[Arg]) -> Out {
     }
     for a in &args[1..] {
         let text = a.text();
-        let trimmed: Vec<u8> = text.to_vec();
-        let is_number = !trimmed.is_empty() && {
-            let t = std::str::from_utf8(&trimmed).unwrap_or("x").trim_start();
-            t.parse::<i64>().is_ok()
-        };
-        if is_number {
-            let n: i64 = std::str::from_utf8(&trimmed)
-                .unwrap()
-                .trim_start()
-                .parse()
-                .unwrap();
+        if text.is_empty() {
+            continue;
+        }
+        // a number with nothing around it names a diversion
+        let digits = text
+            .strip_prefix(b"-")
+            .or(text.strip_prefix(b"+"))
+            .unwrap_or(text);
+        if !digits.is_empty() && digits.iter().all(u8::is_ascii_digit) {
+            let n = std::str::from_utf8(text)
+                .ok()
+                .and_then(|t| t.parse::<i64>().ok())
+                .unwrap_or(0);
             e.undivert(n as i32);
+        } else if e.traditional {
+            e.error(&format!("non-numeric argument to builtin `{}'", name(args)));
         } else {
             match find_file(e, text) {
                 Ok((_, data)) => e.insert_raw(&data),
-                Err(err) => {
-                    e.error_status(&format!("cannot undivert `{}': {err}", lossy(text)));
-                }
+                Err(err) => e.error(&format!("cannot undivert `{}': {err}", lossy(text))),
             }
         }
     }
@@ -525,7 +544,7 @@ fn m4_index(e: &mut Engine, args: &[Arg]) -> Out {
         return Ok(None);
     }
     if args.len() == 2 {
-        e.warn(&format!("too few arguments to builtin `{}'", name(args)))?;
+        e.warn_args(&format!("too few arguments to builtin `{}'", name(args)))?;
         return int_text(0);
     }
     int_text(find_sub(arg(args, 1), arg(args, 2)).map_or(-1, |i| i as i32))
@@ -537,7 +556,7 @@ fn m4_substr(e: &mut Engine, args: &[Arg]) -> Out {
     }
     let text = arg(args, 1);
     if args.len() == 2 {
-        e.warn(&format!("too few arguments to builtin `{}'", name(args)))?;
+        e.warn_args(&format!("too few arguments to builtin `{}'", name(args)))?;
         return Ok(Some(text.to_vec()));
     }
     let Some(start) = numeric(e, args, 2) else {
@@ -559,23 +578,30 @@ fn m4_substr(e: &mut Engine, args: &[Arg]) -> Out {
     Ok(Some(text[start..end].to_vec()))
 }
 
-/// Expand `a-z` ranges; a descending range counts down.
+/// Expand `a-z` ranges; a descending range counts down, and the end of one
+/// range may start the next (`a-c-a`).
 fn expand_ranges(s: &[u8]) -> Vec<u8> {
-    let mut out = Vec::new();
+    let mut out: Vec<u8> = Vec::new();
     let mut i = 0;
     while i < s.len() {
         let c = s[i];
-        if i + 2 < s.len() && s[i + 1] == b'-' {
-            let end = s[i + 2];
-            if c <= end {
-                out.extend(c..=end);
-            } else {
-                out.extend((end..=c).rev());
+        match (out.last().copied(), s.get(i + 1)) {
+            (Some(from), Some(&to)) if c == b'-' => {
+                // `from` is there already
+                if from <= to {
+                    out.extend(from + (from < to) as u8..=to);
+                    if from == to {
+                        out.pop();
+                    }
+                } else {
+                    out.extend((to..from).rev());
+                }
+                i += 2;
             }
-            i += 3;
-        } else {
-            out.push(c);
-            i += 1;
+            _ => {
+                out.push(c);
+                i += 1;
+            }
         }
     }
     out
@@ -586,7 +612,7 @@ fn m4_translit(e: &mut Engine, args: &[Arg]) -> Out {
         return Ok(None);
     }
     if args.len() == 2 {
-        e.warn(&format!("too few arguments to builtin `{}'", name(args)))?;
+        e.warn_args(&format!("too few arguments to builtin `{}'", name(args)))?;
         return Ok(Some(arg(args, 1).to_vec()));
     }
     let from = expand_ranges(arg(args, 2));
@@ -628,6 +654,9 @@ fn m4_decr(e: &mut Engine, args: &[Arg]) -> Out {
     }
 }
 
+/// The longest result `eval` gives: padding and unary can ask for more.
+const MAX_EVAL_OUTPUT: u32 = 1 << 26;
+
 fn m4_eval(e: &mut Engine, args: &[Arg]) -> Out {
     if !check_args(e, args, 1, Some(3))? {
         return Ok(None);
@@ -668,13 +697,26 @@ fn m4_eval(e: &mut Engine, args: &[Arg]) -> Out {
         return Ok(Some(eval::format_radix(0, radix as u32, width as usize)));
     }
     let (value, assign_seen) = eval::evaluate(expr);
-    if assign_seen {
+    for _ in 0..assign_seen {
         e.warn("recommend ==, not =, for equality operator")?;
     }
     match value {
-        Ok(v) => Ok(Some(eval::format_radix(v, radix as u32, width as usize))),
+        Ok(v) => {
+            // GNU m4 would write gigabytes; nothing sane asks for that
+            let length = if radix == 1 { v.unsigned_abs() } else { 0 }.max(width as u32);
+            if length > MAX_EVAL_OUTPUT {
+                e.error(&format!("result of builtin `{}' is too long", name(args)));
+                return Ok(None);
+            }
+            Ok(Some(eval::format_radix(v, radix as u32, width as usize)))
+        }
         Err(err) => {
-            e.error(&format!("{}: {}", err.message(), lossy(expr)));
+            let text = format!("{}: {}", err.message(), lossy(expr));
+            if err == eval::EvalError::InvalidOperator {
+                e.error_status(&text);
+            } else {
+                e.error(&text);
+            }
             Ok(None)
         }
     }
@@ -682,12 +724,12 @@ fn m4_eval(e: &mut Engine, args: &[Arg]) -> Out {
 
 // ---- regular expressions ---------------------------------------------
 
-fn compile(e: &mut Engine, pattern: &[u8]) -> Option<Regex> {
+fn compile(e: &mut Engine, pattern: &[u8], colon: &str) -> Option<Regex> {
     match Regex::new(pattern) {
         Ok(re) => Some(re),
         Err(msg) => {
             e.error(&format!(
-                "bad regular expression: `{}': {msg}",
+                "bad regular expression{colon} `{}': {msg}",
                 lossy(pattern)
             ));
             None
@@ -718,7 +760,7 @@ fn substitute(
         i += 1;
         match next {
             b'0' | b'&' => {
-                if next == b'0' {
+                if next == b'0' && !std::mem::replace(&mut e.warned_backslash_zero, true) {
                     e.warn("\\0 will disappear, use \\& instead in replacements")?;
                 }
                 let (a, b) = caps[0].unwrap();
@@ -740,13 +782,23 @@ fn substitute(
 
 fn m4_regexp(e: &mut Engine, args: &[Arg]) -> Out {
     if !check_args(e, args, 2, Some(3))? {
-        return Ok(None);
+        // with the text alone, nothing is looked for and it is found at 0
+        return int_text(0);
     }
     let text = arg(args, 1);
-    let Some(re) = compile(e, arg(args, 2)) else {
+    let Some(re) = compile(e, arg(args, 2), ":") else {
         return Ok(None);
     };
-    let found = re.search(text, 0);
+    let found = match re.search(text, 0) {
+        Ok(found) => found,
+        Err(msg) => {
+            e.error(&format!(
+                "error matching regular expression `{}': {msg}",
+                lossy(arg(args, 2))
+            ));
+            return Ok(None);
+        }
+    };
     if args.len() == 3 {
         return int_text(found.map_or(-1, |c| c[0].unwrap().0 as i32));
     }
@@ -759,17 +811,27 @@ fn m4_regexp(e: &mut Engine, args: &[Arg]) -> Out {
 
 fn m4_patsubst(e: &mut Engine, args: &[Arg]) -> Out {
     if !check_args(e, args, 2, Some(3))? {
-        return Ok(None);
+        return Ok(Some(arg(args, 1).to_vec()));
     }
     let text = arg(args, 1);
-    let Some(re) = compile(e, arg(args, 2)) else {
+    let Some(re) = compile(e, arg(args, 2), "") else {
         return Ok(None);
     };
     let replacement = arg(args, 3);
     let mut out = Vec::new();
     let mut offset = 0;
     while offset <= text.len() {
-        let Some(caps) = re.search(text, offset) else {
+        let found = match re.search(text, offset) {
+            Ok(found) => found,
+            Err(msg) => {
+                e.error(&format!(
+                    "error matching regular expression `{}': {msg}",
+                    lossy(arg(args, 2))
+                ));
+                return Ok(None);
+            }
+        };
+        let Some(caps) = found else {
             out.extend_from_slice(&text[offset..]);
             break;
         };
@@ -794,6 +856,8 @@ fn m4_patsubst(e: &mut Engine, args: &[Arg]) -> Out {
 struct ArgCursor<'a> {
     args: &'a [Arg],
     next: usize,
+    /// what to say once the text is made, in order; `true` for warnings
+    messages: Vec<(bool, String)>,
 }
 
 impl ArgCursor<'_> {
@@ -802,45 +866,187 @@ impl ArgCursor<'_> {
         self.next += 1;
         t
     }
+
+    /// The checks C's `strtol` and `strtod` leave to the caller. Returns the
+    /// text without leading whitespace.
+    fn numeric_text(&mut self) -> Vec<u8> {
+        let present = self.next < self.args.len();
+        let text = self.take().to_vec();
+        if text.is_empty() {
+            if present {
+                self.messages
+                    .push((false, "empty string treated as 0".into()));
+            }
+            return text;
+        }
+        let start = text
+            .iter()
+            .position(|&b| !crate::engine::is_space(b))
+            .unwrap_or(text.len());
+        if start > 0 {
+            self.messages
+                .push((false, "leading whitespace ignored".into()));
+        }
+        text[start..].to_vec()
+    }
 }
 
-/// The leading number of `text`, as C's `strtod` reads it.
-fn leading_float(text: &[u8]) -> f64 {
-    let s = String::from_utf8_lossy(text);
-    let s = s.trim_start();
-    let mut end = 0;
-    for i in (1..=s.len()).rev() {
-        if s.is_char_boundary(i) && s[..i].parse::<f64>().is_ok() {
-            end = i;
-            break;
+/// The value of `digits` in `radix` as a fraction: `.8` is one half in hex.
+fn hex_float(text: &[u8]) -> Option<(f64, usize)> {
+    let mut i = 0;
+    let negative = match text.first() {
+        Some(b'-') => {
+            i += 1;
+            true
+        }
+        Some(b'+') => {
+            i += 1;
+            false
+        }
+        _ => false,
+    };
+    if !(text[i..].starts_with(b"0x") || text[i..].starts_with(b"0X")) {
+        return None;
+    }
+    i += 2;
+    let mut value = 0f64;
+    let mut any = false;
+    while let Some(d) = text.get(i).and_then(|&c| (c as char).to_digit(16)) {
+        value = value * 16.0 + d as f64;
+        any = true;
+        i += 1;
+    }
+    if text.get(i) == Some(&b'.') {
+        let mut scale = 1.0 / 16.0;
+        let mut j = i + 1;
+        while let Some(d) = text.get(j).and_then(|&c| (c as char).to_digit(16)) {
+            value += d as f64 * scale;
+            scale /= 16.0;
+            any = true;
+            j += 1;
+        }
+        if any {
+            i = j;
         }
     }
-    s[..end].parse().unwrap_or(0.0)
-}
-
-fn leading_int(text: &[u8]) -> i32 {
-    let s = String::from_utf8_lossy(text);
-    let s = s.trim_start();
-    let mut end = 0;
-    for (i, c) in s.char_indices() {
-        if c.is_ascii_digit() || (i == 0 && (c == '-' || c == '+')) {
-            end = i + 1;
-        } else {
-            break;
+    if !any {
+        return None;
+    }
+    if matches!(text.get(i), Some(b'p' | b'P')) {
+        let mut j = i + 1;
+        let minus = match text.get(j) {
+            Some(b'-') => {
+                j += 1;
+                true
+            }
+            Some(b'+') => {
+                j += 1;
+                false
+            }
+            _ => false,
+        };
+        let from = j;
+        let mut exp = 0i32;
+        while let Some(d) = text.get(j).filter(|d| d.is_ascii_digit()) {
+            exp = exp.saturating_mul(10).saturating_add((d - b'0') as i32);
+            j += 1;
+        }
+        if j > from {
+            value *= 2f64.powi(if minus { -exp } else { exp });
+            i = j;
         }
     }
-    s[..end].parse::<i64>().unwrap_or(0) as i32
+    Some((if negative { -value } else { value }, i))
 }
 
 impl FormatArgs for ArgCursor<'_> {
-    fn next_int(&mut self) -> i32 {
-        leading_int(self.take())
+    fn next_int(&mut self, long: bool) -> i64 {
+        let text = self.numeric_text();
+        let mut i = 0;
+        let negative = match text.first() {
+            Some(b'-') => {
+                i += 1;
+                true
+            }
+            Some(b'+') => {
+                i += 1;
+                false
+            }
+            _ => false,
+        };
+        let from = i;
+        let mut value: i128 = 0;
+        while let Some(d) = text.get(i).filter(|d| d.is_ascii_digit()) {
+            value = (value * 10 + (d - b'0') as i128).min(1 << 70);
+            i += 1;
+        }
+        if negative {
+            value = -value;
+        }
+        if (i == from || i != text.len()) && !text.is_empty() {
+            self.messages
+                .push((false, format!("non-numeric argument {}", lossy(&text))));
+        }
+        let (low, high) = if long {
+            (i64::MIN as i128, i64::MAX as i128)
+        } else {
+            (i32::MIN as i128, i32::MAX as i128)
+        };
+        if value < low || value > high {
+            self.messages
+                .push((false, "numeric overflow detected".into()));
+            if value < i64::MIN as i128 || value > i64::MAX as i128 {
+                value = value.clamp(i64::MIN as i128, i64::MAX as i128);
+            }
+        }
+        value as i64
     }
+
     fn next_float(&mut self) -> f64 {
-        leading_float(self.take())
+        let text = self.numeric_text();
+        let (value, used) = match hex_float(&text) {
+            Some(found) => found,
+            None => {
+                // the longest prefix that is a number
+                let s = String::from_utf8_lossy(&text);
+                let end = (1..=s.len())
+                    .rev()
+                    .find(|&i| {
+                        s.is_char_boundary(i)
+                            && !s[..i].ends_with(|c: char| {
+                                c.is_ascii_alphabetic()
+                                    && c != 'f'
+                                    && c != 'y'
+                                    && c != 'n'
+                                    && c != 'N'
+                                    && c != 'F'
+                                    && c != 'Y'
+                            })
+                            && s[..i].parse::<f64>().is_ok()
+                    })
+                    .unwrap_or(0);
+                (s[..end].parse().unwrap_or(0.0), end)
+            }
+        };
+        if used != text.len() {
+            self.messages
+                .push((false, format!("non-numeric argument {}", lossy(&text))));
+        }
+        if value.is_infinite() && text[..used].iter().any(u8::is_ascii_digit) {
+            self.messages
+                .push((false, "numeric overflow detected".into()));
+        }
+        value
     }
+
     fn next_text(&mut self) -> Vec<u8> {
         self.take().to_vec()
+    }
+
+    fn unrecognized(&mut self) {
+        let fmt = lossy(self.args[1].text());
+        self.messages
+            .push((true, format!("unrecognized specifier in `{fmt}'")));
     }
 }
 
@@ -848,20 +1054,31 @@ fn m4_format(e: &mut Engine, args: &[Arg]) -> Out {
     if !check_args(e, args, 1, None)? {
         return Ok(None);
     }
-    let mut cursor = ArgCursor { args, next: 2 };
-    match format::format(arg(args, 1), &mut cursor) {
-        Ok(out) => Ok(Some(out)),
-        Err(spec) => {
-            e.warn(&format!("unrecognized specifier in `{}'", lossy(&spec)))?;
-            Ok(None)
+    let mut cursor = ArgCursor {
+        args,
+        next: 2,
+        messages: Vec::new(),
+    };
+    let out = format::format(arg(args, 1), &mut cursor);
+    for (warning, text) in cursor.messages {
+        if warning {
+            e.warn(&text)?;
+        } else {
+            e.error(&text);
         }
     }
+    Ok(Some(out))
 }
 
 // ---- the system ------------------------------------------------------
 
 fn m4_syscmd(e: &mut Engine, args: &[Arg]) -> Out {
     if !check_args(e, args, 1, Some(1))? {
+        return Ok(None);
+    }
+    if arg(args, 1).is_empty() {
+        // nothing to run, and no shell is asked
+        e.sysval = 0;
         return Ok(None);
     }
     match e.host.run_command(arg(args, 1), false) {
@@ -876,6 +1093,10 @@ fn m4_syscmd(e: &mut Engine, args: &[Arg]) -> Out {
 
 fn m4_esyscmd(e: &mut Engine, args: &[Arg]) -> Out {
     if !check_args(e, args, 1, Some(1))? {
+        return Ok(None);
+    }
+    if arg(args, 1).is_empty() {
+        e.sysval = 0;
         return Ok(None);
     }
     match e.host.run_command(arg(args, 1), true) {
@@ -904,7 +1125,8 @@ fn make_temp(e: &mut Engine, args: &[Arg]) -> Out {
         Ok(path) => Ok(Some(e.quoted(&path))),
         Err(err) => {
             e.error(&format!(
-                "cannot create tempfile `{}': {err}",
+                "{}: cannot create tempfile `{}': {err}",
+                name(args),
                 lossy(arg(args, 1))
             ));
             Ok(None)
@@ -917,7 +1139,6 @@ fn m4_mkstemp(e: &mut Engine, args: &[Arg]) -> Out {
 }
 
 fn m4_maketemp(e: &mut Engine, args: &[Arg]) -> Out {
-    e.warn("recommend using mkstemp instead")?;
     make_temp(e, args)
 }
 

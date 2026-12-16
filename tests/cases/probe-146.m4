@@ -1,0 +1,1 @@
+len(defn(`incr'))

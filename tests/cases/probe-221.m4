@@ -1,0 +1,5 @@
+regexp(`a',`[') 
+patsubst(`a',`[') 
+regexp(`a',`\(') 
+patsubst(`a',`\(')
+regexp(`a',`a\{1')

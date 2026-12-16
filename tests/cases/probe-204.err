@@ -1,0 +1,3 @@
+m4:probe-204.m4:1: Warning: recommend ==, not =, for equality operator
+m4:probe-204.m4:1: Warning: \0 will disappear, use \& instead in replacements
+m4:probe-204.m4:1: divide by zero in eval: 1/0

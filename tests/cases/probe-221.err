@@ -1,0 +1,4 @@
+m4:probe-221.m4:1: bad regular expression: `[': Invalid regular expression
+m4:probe-221.m4:2: bad regular expression `[': Invalid regular expression
+m4:probe-221.m4:3: bad regular expression: `\(': Unmatched ( or \(
+m4:probe-221.m4:4: bad regular expression `\(': Unmatched ( or \(

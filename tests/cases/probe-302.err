@@ -1,0 +1,2 @@
+m4:probe-302.m4:1: bad regular expression: `[a': Unmatched [, [^, [:, [., or [=
+m4:probe-302.m4:1: bad regular expression: `[a-': Unmatched [, [^, [:, [., or [=

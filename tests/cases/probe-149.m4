@@ -1,0 +1,1 @@
+dumpdef(`zzz',`aaa')

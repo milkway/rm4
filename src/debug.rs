@@ -99,6 +99,24 @@ fn header(e: &Engine, id: u64) -> Vec<u8> {
 }
 
 fn show(e: &Engine, out: &mut Vec<u8>, text: &[u8]) {
+    let (text, cut) = match e.trace_length {
+        n if n > 0 && text.len() > n => (&text[..n], true),
+        _ => (text, false),
+    };
+    show_whole(e, out, text);
+    if cut {
+        // inside the quotes
+        let quote = if e.debug_level & TRACE_QUOTE != 0 {
+            e.rquote_len()
+        } else {
+            0
+        };
+        let at = out.len() - quote;
+        out.splice(at..at, *b"...");
+    }
+}
+
+fn show_whole(e: &Engine, out: &mut Vec<u8>, text: &[u8]) {
     if e.debug_level & TRACE_QUOTE != 0 {
         out.extend_from_slice(&e.quoted(text));
     } else {
@@ -183,9 +201,9 @@ pub(crate) fn dumpdef(e: &mut Engine, args: &[Arg]) {
     } else {
         args[1..].iter().map(|a| a.text().to_vec()).collect()
     };
-    names.sort();
-    // what is missing is reported before anything is listed
-    for name in &names {
+    // what is missing is reported first, in the order given; then what
+    // is defined, sorted
+    for name in &names.clone() {
         if e.lookup(name).is_none() {
             e.error(&format!(
                 "undefined macro `{}'",
@@ -193,6 +211,7 @@ pub(crate) fn dumpdef(e: &mut Engine, args: &[Arg]) {
             ));
         }
     }
+    names.sort();
     for name in names {
         let Some(def) = e.lookup(&name).cloned() else {
             continue;

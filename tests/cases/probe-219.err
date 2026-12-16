@@ -1,0 +1,4 @@
+m4:probe-219.m4:1: non-numeric argument abc
+m4:probe-219.m4:1: non-numeric argument 0x1f
+m4:probe-219.m4:1: leading whitespace ignored
+m4:probe-219.m4:1: empty string treated as 0

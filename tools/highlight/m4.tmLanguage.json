@@ -1,0 +1,81 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "m4",
+  "scopeName": "source.m4",
+  "fileTypes": [
+    "m4"
+  ],
+  "patterns": [
+    {
+      "include": "#dnl"
+    },
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#quoted"
+    },
+    {
+      "include": "#param"
+    },
+    {
+      "include": "#control"
+    },
+    {
+      "include": "#builtin"
+    },
+    {
+      "include": "#macrocall"
+    },
+    {
+      "include": "#number"
+    }
+  ],
+  "repository": {
+    "dnl": {
+      "match": "\\b(dnl)\\b.*$",
+      "captures": {
+        "0": {
+          "name": "comment.line.dnl.m4"
+        }
+      }
+    },
+    "comment": {
+      "match": "#.*$",
+      "name": "comment.line.number-sign.m4"
+    },
+    "quoted": {
+      "begin": "`",
+      "end": "'",
+      "name": "string.quoted.double.m4",
+      "patterns": [
+        {
+          "include": "#param"
+        },
+        {
+          "include": "#quoted"
+        }
+      ]
+    },
+    "param": {
+      "match": "\\$(?:[0-9]+|[#*@])",
+      "name": "variable.language.corner.m4"
+    },
+    "control": {
+      "match": "\\b(?:m4_)?(define|undefine|defn|pushdef|popdef|indir|builtin|ifdef|ifelse|shift|include|sinclude|divert|undivert|changequote|changecom|m4wrap|m4exit)\\b",
+      "name": "keyword.control.m4"
+    },
+    "builtin": {
+      "match": "\\b(?:m4_)?(divnum|len|index|regexp|substr|translit|patsubst|format|incr|decr|eval|syscmd|esyscmd|sysval|mkstemp|maketemp|errprint|traceon|traceoff|debugmode|dumpdef|__file__|__line__|__program__|__gnu__|__unix__)\\b",
+      "name": "support.function.builtin.m4"
+    },
+    "macrocall": {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(?=\\()",
+      "name": "entity.name.function.macro.m4"
+    },
+    "number": {
+      "match": "\\b(?:0[xX][0-9a-fA-F]+|[0-9]+)\\b",
+      "name": "constant.numeric.m4"
+    }
+  }
+}

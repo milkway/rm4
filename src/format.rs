@@ -2,10 +2,16 @@
 
 /// What a conversion needs from the argument list.
 pub(crate) trait FormatArgs {
-    fn next_int(&mut self) -> i32;
+    /// The next argument as a C `long` (`long == true`) or `int`.
+    fn next_int(&mut self, long: bool) -> i64;
     fn next_float(&mut self) -> f64;
     fn next_text(&mut self) -> Vec<u8>;
+    /// A conversion m4 does not know was skipped.
+    fn unrecognized(&mut self);
 }
+
+/// More digits than this after the point are all zeros for any `f64`.
+const EXACT_DIGITS: usize = 1100;
 
 #[derive(Default)]
 struct Spec {
@@ -53,12 +59,15 @@ fn sign_prefix(negative: bool, spec: &Spec) -> &'static str {
     }
 }
 
-fn integer(value: i32, conv: u8, spec: &Spec) -> Vec<u8> {
+/// `unsigned_bits`: the width of the unsigned type the value is seen as.
+fn integer(value: i64, unsigned_bits: u32, conv: u8, spec: &Spec) -> Vec<u8> {
     let signed = matches!(conv, b'd' | b'i');
     let (negative, magnitude) = if signed {
-        (value < 0, (value as i64).unsigned_abs())
+        (value < 0, value.unsigned_abs())
+    } else if unsigned_bits == 64 {
+        (false, value as u64)
     } else {
-        (false, value as u32 as u64)
+        (false, value as u64 & ((1u64 << unsigned_bits) - 1))
     };
     let mut digits = match conv {
         b'o' => format!("{magnitude:o}"),
@@ -70,18 +79,18 @@ fn integer(value: i32, conv: u8, spec: &Spec) -> Vec<u8> {
         if p == 0 && magnitude == 0 {
             digits.clear();
         }
-        while digits.len() < p {
-            digits.insert(0, '0');
+        if digits.len() < p {
+            digits = "0".repeat(p - digits.len()) + &digits;
         }
     }
     let mut prefix = String::new();
     if signed {
         prefix.push_str(sign_prefix(negative, spec));
     }
-    if spec.alt && magnitude != 0 {
+    if spec.alt {
         match conv {
-            b'x' => prefix.push_str("0x"),
-            b'X' => prefix.push_str("0X"),
+            b'x' if magnitude != 0 => prefix.push_str("0x"),
+            b'X' if magnitude != 0 => prefix.push_str("0X"),
             b'o' if !digits.starts_with('0') => digits.insert(0, '0'),
             _ => {}
         }
@@ -91,8 +100,10 @@ fn integer(value: i32, conv: u8, spec: &Spec) -> Vec<u8> {
 
 /// `%e` with C's exponent: a sign and at least two digits.
 fn exponential(value: f64, precision: usize, upper: bool) -> String {
-    let s = format!("{value:.precision$e}");
+    let shown = precision.min(EXACT_DIGITS);
+    let s = format!("{value:.shown$e}");
     let (mantissa, exp) = s.split_once('e').unwrap();
+    let mantissa = format!("{mantissa}{}", "0".repeat(precision - shown));
     let exp: i32 = exp.parse().unwrap();
     let sign = if exp < 0 { '-' } else { '+' };
     let e = if upper { 'E' } else { 'e' };
@@ -109,7 +120,7 @@ fn strip_zeros(s: &str) -> String {
 fn general(value: f64, spec: &Spec, upper: bool) -> String {
     let p = match spec.precision {
         Some(0) => 1,
-        Some(p) => p,
+        Some(p) => p.min(EXACT_DIGITS),
         None => 6,
     };
     if value == 0.0 {
@@ -214,14 +225,24 @@ fn float(value: f64, conv: u8, spec: &Spec) -> Vec<u8> {
         let precision = spec.precision.unwrap_or(6);
         match conv.to_ascii_lowercase() {
             b'f' => {
-                let s = format!("{magnitude:.precision$}");
+                let shown = precision.min(EXACT_DIGITS);
+                let s = format!("{magnitude:.shown$}{}", "0".repeat(precision - shown));
                 if spec.alt && precision == 0 {
                     format!("{s}.")
                 } else {
                     s
                 }
             }
-            b'e' => exponential(magnitude, precision, upper),
+            b'e' => {
+                let s = exponential(magnitude, precision, upper);
+                if spec.alt && precision == 0 {
+                    // the point stays
+                    let at = s.find(['e', 'E']).unwrap_or(s.len());
+                    format!("{}.{}", &s[..at], &s[at..])
+                } else {
+                    s
+                }
+            }
             b'g' => general(magnitude, spec, upper),
             _ => hex_float(magnitude, spec, upper),
         }
@@ -229,9 +250,9 @@ fn float(value: f64, conv: u8, spec: &Spec) -> Vec<u8> {
     format!("{}{body}", sign_prefix(negative, spec)).into_bytes()
 }
 
-/// Format `fmt` with `args`. `Err` carries a conversion m4 does not know,
-/// for the warning; the output up to it is discarded, as in GNU m4.
-pub(crate) fn format(fmt: &[u8], args: &mut dyn FormatArgs) -> Result<Vec<u8>, Vec<u8>> {
+/// Format `fmt` with `args`. A conversion m4 does not know is left out and
+/// reported through `args`; the rest is formatted all the same.
+pub(crate) fn format(fmt: &[u8], args: &mut dyn FormatArgs) -> Vec<u8> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < fmt.len() {
@@ -240,7 +261,6 @@ pub(crate) fn format(fmt: &[u8], args: &mut dyn FormatArgs) -> Result<Vec<u8>, V
             i += 1;
             continue;
         }
-        let start = i;
         i += 1;
         if fmt.get(i) == Some(&b'%') {
             out.push(b'%');
@@ -248,6 +268,7 @@ pub(crate) fn format(fmt: &[u8], args: &mut dyn FormatArgs) -> Result<Vec<u8>, V
             continue;
         }
         let mut spec = Spec::default();
+        let mut quote = false;
         while let Some(&f) = fmt.get(i) {
             match f {
                 b'-' => spec.minus = true,
@@ -255,13 +276,13 @@ pub(crate) fn format(fmt: &[u8], args: &mut dyn FormatArgs) -> Result<Vec<u8>, V
                 b' ' => spec.space = true,
                 b'0' => spec.zero = true,
                 b'#' => spec.alt = true,
-                b'\'' => {}
+                b'\'' => quote = true,
                 _ => break,
             }
             i += 1;
         }
         if fmt.get(i) == Some(&b'*') {
-            let w = args.next_int();
+            let w = args.next_int(false) as i32;
             if w < 0 {
                 spec.minus = true;
             }
@@ -279,7 +300,7 @@ pub(crate) fn format(fmt: &[u8], args: &mut dyn FormatArgs) -> Result<Vec<u8>, V
         if fmt.get(i) == Some(&b'.') {
             i += 1;
             if fmt.get(i) == Some(&b'*') {
-                let p = args.next_int();
+                let p = args.next_int(false) as i32;
                 spec.precision = (p >= 0).then_some(p as usize);
                 i += 1;
             } else {
@@ -291,25 +312,49 @@ pub(crate) fn format(fmt: &[u8], args: &mut dyn FormatArgs) -> Result<Vec<u8>, V
                 spec.precision = Some(p);
             }
         }
-        // length modifiers change nothing here
-        if fmt[i..].starts_with(b"hh") || fmt[i..].starts_with(b"ll") {
+        // `hh`, `h` and `l` are the length modifiers there are
+        let length = if fmt[i..].starts_with(b"hh") {
             i += 2;
+            b'H'
         } else if matches!(fmt.get(i), Some(b'h' | b'l')) {
             i += 1;
-        }
-        let Some(&conv) = fmt.get(i) else {
-            return Err(fmt[start..].to_vec());
+            fmt[i - 1]
+        } else {
+            0
         };
+        let Some(&conv) = fmt.get(i) else {
+            args.unrecognized();
+            break;
+        };
+        // which flags and lengths go with which conversion
+        let known = match conv {
+            b'd' | b'i' => !spec.alt,
+            b'u' => !spec.alt && !quote,
+            b'o' | b'x' | b'X' => !quote,
+            b'e' | b'E' | b'f' | b'F' | b'g' | b'G' | b'a' | b'A' => length == 0 || length == b'l',
+            b'c' | b's' => {
+                !spec.alt && !spec.zero && !quote && length == 0 && !spec.plus && !spec.space
+            }
+            _ => false,
+        } && (conv != b'c' || spec.precision.is_none());
+        if !known {
+            // what was read of it is dropped; the text goes on from here
+            args.unrecognized();
+            i += 1;
+            continue;
+        }
         i += 1;
-        // sanity limits keep a hostile width from exhausting memory
-        spec.width = spec.width.min(1 << 20);
+        // limits that keep a hostile width from exhausting memory
+        spec.width = spec.width.min(1 << 26);
         if let Some(p) = spec.precision {
-            spec.precision = Some(p.min(1 << 16));
+            spec.precision = Some(p.min(1 << 26));
         }
         match conv {
             b'c' => {
-                let c = args.next_int() as u8;
-                pad(&mut out, &[c], &spec, false);
+                // as a C string: a NUL is nothing
+                let c = args.next_int(false) as u8;
+                let body: &[u8] = if c == 0 { &[] } else { &[c] };
+                pad(&mut out, body, &spec, false);
             }
             b's' => {
                 let mut s = args.next_text();
@@ -319,21 +364,27 @@ pub(crate) fn format(fmt: &[u8], args: &mut dyn FormatArgs) -> Result<Vec<u8>, V
                 pad(&mut out, &s, &spec, false);
             }
             b'd' | b'i' | b'o' | b'x' | b'X' | b'u' => {
-                let body = integer(args.next_int(), conv, &spec);
+                let v = args.next_int(length == b'l');
+                let (v, bits) = match length {
+                    b'H' => (v as i8 as i64, 8),
+                    b'h' => (v as i16 as i64, 16),
+                    b'l' => (v, 64),
+                    _ => (v as i32 as i64, 32),
+                };
+                let body = integer(v, bits, conv, &spec);
                 // an explicit precision turns the zero flag off
                 let zero = spec.zero && spec.precision.is_none();
                 let spec = Spec { zero, ..spec };
                 pad(&mut out, &body, &spec, true);
             }
-            b'e' | b'E' | b'f' | b'F' | b'g' | b'G' | b'a' | b'A' => {
+            _ => {
                 let v = args.next_float();
                 let body = float(v, conv, &spec);
                 let zero = spec.zero && v.is_finite();
                 let spec = Spec { zero, ..spec };
                 pad(&mut out, &body, &spec, true);
             }
-            _ => return Err(fmt[start..i].to_vec()),
         }
     }
-    Ok(out)
+    out
 }

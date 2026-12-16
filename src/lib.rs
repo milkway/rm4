@@ -42,6 +42,12 @@ pub struct Options {
     pub nesting_limit: usize,
     /// `-d`: trace flags (`aeq`, `V`, …).
     pub debug: Option<String>,
+    /// `-l`: how many bytes of an argument or an expansion a trace shows;
+    /// 0 for all of it.
+    pub trace_length: usize,
+    /// How many macro calls a run may make before it is stopped; 0 for no
+    /// limit. m4 can loop for ever: set this for input that is not trusted.
+    pub call_limit: u64,
     /// The name in diagnostics and in `__program__`; `m4` when empty.
     pub program: String,
 }
@@ -73,6 +79,9 @@ impl<'h> Processor<'h> {
                 }
             }
         }
+        engine.traditional = options.traditional;
+        engine.trace_length = options.trace_length;
+        engine.call_limit = options.call_limit;
         engine.install_builtins(!options.traditional);
         Processor {
             engine,
@@ -143,8 +152,8 @@ impl<'h> Processor<'h> {
         // wrapped text may wrap more text
         while !self.engine.wrapped.is_empty() {
             let batch = std::mem::take(&mut self.engine.wrapped);
-            for text in batch {
-                self.engine.input.push_text(text, ("".into(), 0));
+            for (text, at) in batch {
+                self.engine.input.push_text(text, at);
             }
             if let Err(Stop::Exit(code)) = self.engine.expand_input() {
                 return code;

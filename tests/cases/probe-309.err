@@ -1,0 +1,2 @@
+m4:probe-309.m4:1: empty string treated as 0 in builtin `substr'
+m4:probe-309.m4:1: non-numeric argument to builtin `substr'

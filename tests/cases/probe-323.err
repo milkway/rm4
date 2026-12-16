@@ -1,0 +1,15 @@
+m4:probe-323.m4:1: bad expression in eval: 1 +
+m4:probe-323.m4:1: bad expression in eval: +
+m4:probe-323.m4:1: bad expression in eval: ()
+m4:probe-323.m4:1: bad expression in eval (excess input): (1) 1
+m4:probe-323.m4:1: bad expression in eval (excess input): 1 2
+m4:probe-323.m4:1: bad expression in eval (bad input): a
+m4:probe-323.m4:1: bad expression in eval: 1 & & 1
+m4:probe-323.m4:1: invalid number in eval: 0b
+m4:probe-323.m4:1: bad expression in eval: 1 +* 2
+m4:probe-323.m4:1: invalid operator in eval: --1
+m4:probe-323.m4:1: invalid operator in eval: 1--1
+m4:probe-323.m4:1: invalid operator in eval: ++1
+m4:probe-323.m4:1: invalid operator in eval: 1+=1
+m4:probe-323.m4:1: invalid operator in eval: 1>>=1
+m4:probe-323.m4:1: bad expression in eval: 1&&=1

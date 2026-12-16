@@ -1,0 +1,5 @@
+m4:probe-322.m4:1: bad expression in eval (excess input): 1 ? 2 : 3
+m4:probe-322.m4:1: empty string treated as 0 in builtin `eval'
+m4:probe-322.m4:1: empty string treated as 0 in builtin `eval'
+m4:probe-322.m4:1: empty string treated as 0 in builtin `eval'
+m4:probe-322.m4:1: empty string treated as 0 in builtin `eval'

@@ -72,10 +72,38 @@ struct Parser<'a> {
     pos: usize,
     groups: usize,
     depth: usize,
+    /// groups that are open where the parser is
+    open: Vec<usize>,
 }
 
+/// How deep `\(` may nest, and how long a compiled expression may be.
+const MAX_DEPTH: usize = 200;
+const MAX_PROGRAM: usize = 1 << 18;
+/// How many steps one search may take before it is given up.
+const MAX_STEPS: u64 = 20_000_000;
+/// The most (instruction, position) pairs remembered, in bits.
+const MAX_VISITED: u64 = 1 << 28;
+
+/// The length of the UTF-8 character at `pos`; 1 for a byte that does not
+/// start a well-formed one. GNU m4 matches characters, not bytes, in a
+/// UTF-8 locale, and that is the behaviour followed here.
+fn char_len(text: &[u8], pos: usize) -> usize {
+    let n = match text[pos] {
+        0xc2..=0xdf => 2,
+        0xe0..=0xef => 3,
+        0xf0..=0xf4 => 4,
+        _ => return 1,
+    };
+    match text.get(pos..pos + n) {
+        Some(seq) if std::str::from_utf8(seq).is_ok() => n,
+        _ => 1,
+    }
+}
+
+/// Letters, digits and `_`. Bytes of a character outside ASCII count as
+/// letters: most of them are, and a table of the rest is not worth it.
 fn is_word(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
+    b.is_ascii_alphanumeric() || b == b'_' || b >= 0x80
 }
 
 impl<'a> Parser<'a> {
@@ -105,13 +133,41 @@ impl<'a> Parser<'a> {
             let at_start = items.is_empty();
             let c = self.s[self.pos];
             let atom = match c {
-                b'*' | b'+' | b'?' if !at_start => {
+                // first in an expression, or after something that matches
+                // no text (`^`, `\b`, `\<`…), these are literal
+                b'*' | b'+' | b'?'
+                    if !at_start
+                        && !matches!(
+                            items.last(),
+                            Some(
+                                Node::Bol
+                                    | Node::BufStart
+                                    | Node::BufEnd
+                                    | Node::WordBoundary
+                                    | Node::NotWordBoundary
+                                    | Node::WordStart
+                                    | Node::WordEnd
+                            )
+                        ) =>
+                {
                     self.pos += 1;
-                    let prev = items.pop().unwrap();
-                    Node::Repeat {
-                        node: Box::new(prev),
-                        min: (c == b'+') as usize,
-                        many: c != b'?',
+                    let (min, many) = ((c == b'+') as usize, c != b'?');
+                    match items.pop().unwrap() {
+                        // `a+*` is `a*`: one loop, not a loop of loops
+                        Node::Repeat {
+                            node,
+                            min: m,
+                            many: n,
+                        } => Node::Repeat {
+                            node,
+                            min: m * min,
+                            many: n || many,
+                        },
+                        prev => Node::Repeat {
+                            node: Box::new(prev),
+                            min,
+                            many,
+                        },
                     }
                 }
                 b'^' if at_start => {
@@ -136,8 +192,6 @@ impl<'a> Parser<'a> {
                     Node::Byte(c)
                 }
             };
-            // an anchor is not something to repeat: `^*` is a literal star
-            // after the anchor, and `*` first in an expression is literal
             items.push(atom);
         }
         Ok(if items.len() == 1 {
@@ -158,7 +212,12 @@ impl<'a> Parser<'a> {
                 self.groups += 1;
                 let index = self.groups;
                 self.depth += 1;
+                if self.depth > MAX_DEPTH {
+                    return Err("Regular expression too big".into());
+                }
+                self.open.push(index);
                 let inner = self.alternation()?;
+                self.open.pop();
                 if !self.at(b"\\)") {
                     return Err("Unmatched ( or \\(".into());
                 }
@@ -170,7 +229,7 @@ impl<'a> Parser<'a> {
             b'|' => unreachable!("handled by the callers"),
             b'1'..=b'9' => {
                 let n = (c - b'0') as usize;
-                if n > self.groups {
+                if n > self.groups || self.open.contains(&n) {
                     return Err("Invalid back reference".into());
                 }
                 Node::Backref(n)
@@ -195,6 +254,9 @@ impl<'a> Parser<'a> {
 
     fn bracket(&mut self) -> Result<Node, String> {
         const UNMATCHED: &str = "Unmatched [, [^, [:, [., or [=";
+        if self.pos + 1 == self.s.len() {
+            return Err("Invalid regular expression".into());
+        }
         self.pos += 1;
         let mut set = [false; 256];
         let negate = self.s.get(self.pos) == Some(&b'^');
@@ -211,8 +273,19 @@ impl<'a> Parser<'a> {
                 break;
             }
             first = false;
-            // `[:alpha:]` is not a class in this syntax: its characters are
-            // members like any other
+            // `[.a.]` and `[=a=]` name one character; `[:alpha:]` is not a
+            // class in this syntax: its characters are members like any other
+            let rest = &self.s[self.pos..];
+            if rest.len() >= 5
+                && rest[0] == b'['
+                && (rest[1] == b'.' || rest[1] == b'=')
+                && rest[3] == rest[1]
+                && rest[4] == b']'
+            {
+                set[rest[2] as usize] = true;
+                self.pos += 5;
+                continue;
+            }
             self.pos += 1;
             // a range, unless the dash is last
             if self.s.get(self.pos) == Some(&b'-')
@@ -220,9 +293,7 @@ impl<'a> Parser<'a> {
             {
                 let end = self.s[self.pos + 1];
                 self.pos += 2;
-                if end < c {
-                    return Err("Invalid range end".into());
-                }
+                // a range that runs backwards is empty
                 for b in c..=end {
                     set[b as usize] = true;
                 }
@@ -243,10 +314,15 @@ struct Compiler {
     prog: Vec<Inst>,
     marks: usize,
     has_backref: bool,
+    too_big: bool,
 }
 
 impl Compiler {
     fn emit(&mut self, node: &Node) {
+        if self.prog.len() > MAX_PROGRAM {
+            self.too_big = true;
+            return;
+        }
         match node {
             Node::Byte(b) => self.prog.push(Inst::Byte(*b)),
             Node::Any => self.prog.push(Inst::Any),
@@ -328,6 +404,7 @@ impl Regex {
             pos: 0,
             groups: 0,
             depth: 0,
+            open: Vec::new(),
         };
         let node = p.alternation()?;
         if p.pos < pattern.len() {
@@ -338,8 +415,12 @@ impl Regex {
             prog: Vec::new(),
             marks: 0,
             has_backref: false,
+            too_big: false,
         };
         c.emit(&node);
+        if c.too_big {
+            return Err("Regular expression too big".into());
+        }
         c.prog.push(Inst::Match);
         Ok(Regex {
             prog: c.prog,
@@ -349,34 +430,43 @@ impl Regex {
         })
     }
 
-    /// The leftmost match starting at or after `from`, longest at its start.
-    pub(crate) fn search(&self, text: &[u8], from: usize) -> Option<Captures> {
-        (from..=text.len()).find_map(|start| self.match_at(text, start))
-    }
-
-    fn match_at(&self, text: &[u8], start: usize) -> Option<Captures> {
+    /// The leftmost match starting at or after `from`, longest at its
+    /// start. `Err` when the search was given up as too long.
+    pub(crate) fn search(&self, text: &[u8], from: usize) -> Result<Option<Captures>, String> {
+        let bits = self.prog.len() as u64 * (text.len() as u64 + 1);
         let mut m = Matcher {
             re: self,
             text,
             best: None,
             saves: vec![usize::MAX; 2 * (self.groups + 1)],
             marks: vec![usize::MAX; self.marks],
-            visited: if self.has_backref {
-                None
-            } else {
-                Some(vec![false; self.prog.len() * (text.len() + 1)])
-            },
+            // what failed from one start fails from the next: one table
+            // serves the whole search
+            visited: (!self.has_backref && bits <= MAX_VISITED)
+                .then(|| vec![0u64; (bits as usize).div_ceil(64)]),
             steps: 0,
+            stack: Vec::new(),
         };
-        m.run(0, start);
-        let (end, saves) = m.best?;
-        let mut caps: Captures = vec![Some((start, end))];
-        for g in 1..=self.groups {
-            let (a, b) = (saves[2 * g], saves[2 * g + 1]);
-            caps.push((a != usize::MAX && b != usize::MAX && a <= b).then_some((a, b)));
+        for start in from..=text.len() {
+            m.run(start)?;
+            if let Some((end, saves)) = m.best.take() {
+                let mut caps: Captures = vec![Some((start, end))];
+                for g in 1..=self.groups {
+                    let (a, b) = (saves[2 * g], saves[2 * g + 1]);
+                    caps.push((a != usize::MAX && b != usize::MAX && a <= b).then_some((a, b)));
+                }
+                return Ok(Some(caps));
+            }
         }
-        Some(caps)
+        Ok(None)
     }
+}
+
+/// Something to come back to.
+enum Job {
+    Try(usize, usize),
+    RestoreSave(usize, usize),
+    RestoreMark(usize, usize),
 }
 
 struct Matcher<'a> {
@@ -388,115 +478,139 @@ struct Matcher<'a> {
     marks: Vec<usize>,
     /// (instruction, position) pairs already explored; sound without
     /// backreferences, where a state's outcome does not depend on the path
-    visited: Option<Vec<bool>>,
+    visited: Option<Vec<u64>>,
     steps: u64,
+    stack: Vec<Job>,
 }
 
 impl Matcher<'_> {
-    fn run(&mut self, mut pc: usize, mut pos: usize) {
+    /// Explore every way to match from `start`, keeping the longest.
+    fn run(&mut self, start: usize) -> Result<(), String> {
+        self.saves.fill(usize::MAX);
+        self.marks.fill(usize::MAX);
+        self.stack.clear();
+        self.stack.push(Job::Try(0, start));
+        while let Some(job) = self.stack.pop() {
+            match job {
+                Job::RestoreSave(n, old) => self.saves[n] = old,
+                Job::RestoreMark(n, old) => self.marks[n] = old,
+                Job::Try(pc, pos) => self.thread(pc, pos)?,
+            }
+        }
+        Ok(())
+    }
+
+    /// Follow one path until it fails or matches; alternatives go on the
+    /// stack.
+    fn thread(&mut self, mut pc: usize, mut pos: usize) -> Result<(), String> {
         let text = self.text;
+        let width = text.len() + 1;
         let word_before = |p: usize| p > 0 && is_word(text[p - 1]);
         let word_after = |p: usize| p < text.len() && is_word(text[p]);
         loop {
             self.steps += 1;
-            if self.steps > 50_000_000 {
-                return;
+            if self.steps > MAX_STEPS {
+                return Err("the expression takes too long to match".into());
             }
             if let Some(v) = &mut self.visited {
-                let key = pc * (text.len() + 1) + pos;
-                if v[key] {
-                    return;
+                let key = pc * width + pos;
+                let (word, bit) = (key / 64, 1u64 << (key % 64));
+                if v[word] & bit != 0 {
+                    return Ok(());
                 }
-                v[key] = true;
+                v[word] |= bit;
             }
             match &self.re.prog[pc] {
                 Inst::Match => {
                     if self.best.as_ref().is_none_or(|(end, _)| pos > *end) {
                         self.best = Some((pos, self.saves.clone()));
                     }
-                    return;
+                    return Ok(());
                 }
                 Inst::Byte(b) => {
                     if text.get(pos) != Some(b) {
-                        return;
+                        return Ok(());
                     }
                     pos += 1;
                 }
                 Inst::Any => {
                     if pos >= text.len() || text[pos] == b'\n' {
-                        return;
+                        return Ok(());
                     }
-                    pos += 1;
+                    pos += char_len(text, pos);
                 }
                 Inst::Set(set) => {
                     if pos >= text.len() || !set[text[pos] as usize] {
-                        return;
+                        return Ok(());
                     }
-                    pos += 1;
+                    // a character of several bytes goes as one when the
+                    // set has all of them (`[^x]`, `\W`)
+                    let n = char_len(text, pos);
+                    pos += if text[pos..pos + n].iter().all(|&b| set[b as usize]) {
+                        n
+                    } else {
+                        1
+                    };
                 }
                 Inst::Bol => {
                     if !(pos == 0 || text[pos - 1] == b'\n') {
-                        return;
+                        return Ok(());
                     }
                 }
                 Inst::Eol => {
                     if !(pos == text.len() || text[pos] == b'\n') {
-                        return;
+                        return Ok(());
                     }
                 }
                 Inst::BufStart => {
                     if pos != 0 {
-                        return;
+                        return Ok(());
                     }
                 }
                 Inst::BufEnd => {
                     if pos != text.len() {
-                        return;
+                        return Ok(());
                     }
                 }
                 Inst::WordBoundary => {
                     if word_before(pos) == word_after(pos) {
-                        return;
+                        return Ok(());
                     }
                 }
                 Inst::NotWordBoundary => {
                     if word_before(pos) != word_after(pos) {
-                        return;
+                        return Ok(());
                     }
                 }
                 Inst::WordStart => {
                     if word_before(pos) || !word_after(pos) {
-                        return;
+                        return Ok(());
                     }
                 }
                 Inst::WordEnd => {
                     if !word_before(pos) || word_after(pos) {
-                        return;
+                        return Ok(());
                     }
                 }
                 Inst::Save(n) => {
-                    let n = *n;
-                    let old = self.saves[n];
-                    self.saves[n] = pos;
-                    self.run(pc + 1, pos);
-                    self.saves[n] = old;
-                    return;
+                    // undone when the search comes back past this point
+                    self.stack.push(Job::RestoreSave(*n, self.saves[*n]));
+                    self.saves[*n] = pos;
                 }
                 Inst::Backref(n) => {
                     let (a, b) = (self.saves[2 * n], self.saves[2 * n + 1]);
                     if a == usize::MAX || b == usize::MAX || a > b {
-                        return;
+                        return Ok(());
                     }
                     let len = b - a;
                     if pos + len > text.len() || text[a..b] != text[pos..pos + len] {
-                        return;
+                        return Ok(());
                     }
                     pos += len;
                 }
                 Inst::Split(first, second) => {
-                    let (first, second) = (*first, *second);
-                    self.run(first, pos);
-                    pc = second;
+                    self.stack.push(Job::Try(*second, pos));
+                    pc = *first;
                     continue;
                 }
                 Inst::Jmp(target) => {
@@ -504,16 +618,12 @@ impl Matcher<'_> {
                     continue;
                 }
                 Inst::Mark(n) => {
-                    let n = *n;
-                    let old = self.marks[n];
-                    self.marks[n] = pos;
-                    self.run(pc + 1, pos);
-                    self.marks[n] = old;
-                    return;
+                    self.stack.push(Job::RestoreMark(*n, self.marks[*n]));
+                    self.marks[*n] = pos;
                 }
                 Inst::Progress(n) => {
                     if self.marks[*n] == pos {
-                        return;
+                        return Ok(());
                     }
                 }
             }
@@ -529,7 +639,8 @@ mod tests {
     fn find(re: &str, text: &str) -> Option<(usize, usize)> {
         Regex::new(re.as_bytes())
             .unwrap()
-            .search(text.as_bytes(), 0)?[0]
+            .search(text.as_bytes(), 0)
+            .unwrap()?[0]
     }
 
     #[test]
@@ -559,8 +670,28 @@ mod tests {
     #[test]
     fn groups_and_backrefs() {
         let re = Regex::new(b"\\(o\\) \\(w\\)").unwrap();
-        let caps = re.search(b"hello world", 0).unwrap();
+        let caps = re.search(b"hello world", 0).unwrap().unwrap();
         assert_eq!(caps, vec![Some((4, 7)), Some((4, 5)), Some((6, 7))]);
         assert_eq!(find("\\(a\\)\\1", "baab"), Some((1, 3)));
+    }
+
+    #[test]
+    fn stays_bounded() {
+        // a loop of loops is one loop
+        assert!(Regex::new(&[b"a".as_slice(), &[b'+'; 200]].concat()).is_ok());
+        // nested groups that would double the program at each level
+        let nested = format!("{}a{}", "\\(".repeat(40), "\\)+".repeat(40));
+        assert!(Regex::new(nested.as_bytes()).is_err());
+        // a long text does not need a deep stack
+        let text = vec![b'1'; 200_000];
+        let caps = Regex::new(b"1*")
+            .unwrap()
+            .search(&text, 0)
+            .unwrap()
+            .unwrap();
+        assert_eq!(caps[0], Some((0, 200_000)));
+        // a search that cannot finish says so
+        let re = Regex::new(b"\\(1\\|11\\)*2\\1").unwrap();
+        assert!(re.search(&[b'1'; 60], 0).is_err());
     }
 }

@@ -1,0 +1,28 @@
+{
+  "name": "rm4-forest-dark",
+  "type": "dark",
+  "colors": {
+    "editor.background": "#1e2823",
+    "editor.foreground": "#d3e0d5"
+  },
+  "tokenColors": [
+    { "scope": "comment", "settings": { "foreground": "#6f8274", "fontStyle": "italic" } },
+    { "scope": "keyword.control.directive.m4", "settings": { "foreground": "#81c784", "fontStyle": "bold" } },
+    { "scope": "keyword.control.m4", "settings": { "foreground": "#81c784", "fontStyle": "bold" } },
+    { "scope": "storage.type.primitive.m4", "settings": { "foreground": "#a5d6a7", "fontStyle": "bold" } },
+    { "scope": "keyword.other.extension.m4", "settings": { "foreground": "#4db6ac", "fontStyle": "bold italic" } },
+    { "scope": "keyword.other.attribute.m4", "settings": { "foreground": "#9ccc65" } },
+    { "scope": "support.constant.environment.m4", "settings": { "foreground": "#b3c98f" } },
+    { "scope": "support.function.builtin.m4", "settings": { "foreground": "#8bc98f" } },
+    { "scope": "entity.name.function.macro.m4", "settings": { "foreground": "#8bc98f", "fontStyle": "bold" } },
+    { "scope": "entity.name.section.label.m4", "settings": { "foreground": "#c8e6c9", "fontStyle": "bold" } },
+    { "scope": "string.quoted.double.m4", "settings": { "foreground": "#d7c49e" } },
+    { "scope": "markup.italic.math.m4", "settings": { "foreground": "#e0b184", "fontStyle": "italic" } },
+    { "scope": "support.function.tex.m4", "settings": { "foreground": "#f0c297", "fontStyle": "bold italic" } },
+    { "scope": "constant.numeric.m4", "settings": { "foreground": "#dce775" } },
+    { "scope": "constant.language.ordinal.m4", "settings": { "foreground": "#aed581", "fontStyle": "italic" } },
+    { "scope": "variable.language.corner.m4", "settings": { "foreground": "#80cbc4" } },
+    { "scope": "keyword.operator.arrowhead.m4", "settings": { "foreground": "#a5d6a7", "fontStyle": "bold" } },
+    { "scope": "keyword.operator.m4", "settings": { "foreground": "#90a99a" } }
+  ]
+}

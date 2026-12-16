@@ -1,0 +1,4 @@
+m4:probe-310.m4:1: Warning: too few arguments to builtin `ifelse'
+m4:probe-310.m4:1: Warning: too few arguments to builtin `ifelse'
+m4:probe-310.m4:1: Warning: excess arguments to builtin `ifelse' ignored
+m4:probe-310.m4:1: Warning: excess arguments to builtin `ifelse' ignored

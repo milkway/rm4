@@ -114,7 +114,7 @@ pub(crate) struct Engine<'h> {
     /// Current diversion; negative discards.
     pub(crate) divnum: i32,
     pub(crate) diversions: BTreeMap<i32, Vec<u8>>,
-    pub(crate) wrapped: Vec<Vec<u8>>,
+    pub(crate) wrapped: Vec<(Vec<u8>, crate::input::Location)>,
     pub(crate) sysval: i32,
     pub(crate) program: String,
     pub(crate) include_dirs: Vec<String>,
@@ -141,6 +141,16 @@ pub(crate) struct Engine<'h> {
     pub(crate) trace_line: Vec<u8>,
     /// Argument lists kept to be filled again.
     arg_lists: Vec<Vec<Arg>>,
+    /// `-E -E`: a diagnostic was issued; stop.
+    pending_exit: bool,
+    /// `-G`: no GNU extensions.
+    pub(crate) traditional: bool,
+    /// The `\0` warning of `patsubst` is given once.
+    pub(crate) warned_backslash_zero: bool,
+    /// `-l`: how much of an argument or expansion a trace shows; 0 for all.
+    pub(crate) trace_length: usize,
+    /// How many macro calls a run may make; 0 for no limit.
+    pub(crate) call_limit: u64,
 }
 
 /// How deep calls may nest before the run is given up as runaway recursion.
@@ -191,6 +201,11 @@ impl<'h> Engine<'h> {
             token_at: ("".into(), 0),
             trace_line: Vec::new(),
             arg_lists: Vec::new(),
+            pending_exit: false,
+            traditional: false,
+            warned_backslash_zero: false,
+            trace_length: 0,
+            call_limit: 0,
         }
     }
 
@@ -235,30 +250,46 @@ impl<'h> Engine<'h> {
         self.host.stderr(&msg);
     }
 
-    /// A warning: reported unless `-Q`; fatal with `-E`.
-    pub(crate) fn warn(&mut self, text: &str) -> Flow {
-        if !self.suppress_warnings {
-            self.report(&format!("Warning: {text}"));
-        }
+    /// What `-E` makes of a diagnostic: once, the run fails at its end;
+    /// twice, it ends when the builtin that complained returns.
+    fn escalate(&mut self) {
         match self.fatal_warnings {
-            0 => Ok(()),
-            1 => {
+            0 => {}
+            1 => self.status = 1,
+            _ => {
                 self.status = 1;
-                Ok(())
+                self.pending_exit = true;
             }
-            _ => Err(Stop::Exit(1)),
         }
+    }
+
+    /// A warning.
+    pub(crate) fn warn(&mut self, text: &str) -> Flow {
+        self.report(&format!("Warning: {text}"));
+        self.escalate();
+        Ok(())
+    }
+
+    /// A warning about the number of arguments: `-Q` silences these, and
+    /// then they do not count for `-E` either.
+    pub(crate) fn warn_args(&mut self, text: &str) -> Flow {
+        if self.suppress_warnings {
+            return Ok(());
+        }
+        self.warn(text)
     }
 
     /// An error that does not stop processing.
     pub(crate) fn error(&mut self, text: &str) {
         self.report(text);
+        self.escalate();
     }
 
     /// An error that does not stop processing but makes m4 fail at the end.
     pub(crate) fn error_status(&mut self, text: &str) {
         self.report(text);
         self.status = 1;
+        self.escalate();
     }
 
     pub(crate) fn fatal<T>(&mut self, text: &str) -> Flow<T> {
@@ -325,6 +356,9 @@ impl<'h> Engine<'h> {
 
     /// Change the current diversion; the output position is unknown after.
     pub(crate) fn set_diversion(&mut self, n: i32) {
+        if n == self.divnum {
+            return;
+        }
         self.divnum = n;
         self.out_line = -1;
     }
@@ -449,6 +483,13 @@ impl<'h> Engine<'h> {
         }
     }
 
+    /// Whether the input, which starts with `first`, starts a comment or a
+    /// quoted string.
+    fn at_delimiter(&mut self, first: u8) -> bool {
+        (self.bcomm.first() == Some(&first) && self.input.looking_at(&self.bcomm))
+            || (self.lquote.first() == Some(&first) && self.input.looking_at(&self.lquote))
+    }
+
     fn next_token(&mut self, text: &mut Vec<u8>) -> Flow<Token> {
         let peeked = self.input.peek();
         if !self.input.reverted.is_empty() {
@@ -490,8 +531,10 @@ impl<'h> Engine<'h> {
                 match self.input.peek() {
                     Peek::Byte(_) => text.push(self.input.bump()),
                     Peek::Builtin => self.input.skip_builtin(),
-                    // a comment may run to the end of the input
-                    Peek::Eof => break,
+                    Peek::Eof => {
+                        self.call_at = Some(self.token_at.clone());
+                        return self.fatal("end of file in comment");
+                    }
                 }
             }
             return Ok(Token::Text);
@@ -600,7 +643,8 @@ impl<'h> Engine<'h> {
         // not the place the input is at now: looking ahead may have left the
         // text this word came from
         let started = self.token_at.clone();
-        let has_args = matches!(self.input.peek(), Peek::Byte(b'('));
+        // a quote or comment delimiter that starts with `(` comes first
+        let has_args = matches!(self.input.peek(), Peek::Byte(b'(')) && !self.at_delimiter(b'(');
         if let Def::Builtin(id) = def
             && builtins::TABLE[id].needs_args
             && !has_args
@@ -623,6 +667,12 @@ impl<'h> Engine<'h> {
             return Err(Stop::Exit(1));
         }
         let call_id = self.next_call_id();
+        if self.call_limit > 0 && call_id > self.call_limit {
+            let limit = self.call_limit;
+            self.call_at = Some(started);
+            self.report(&format!("limit of {limit} macro calls exceeded"));
+            return Err(Stop::Exit(1));
+        }
         let traced = self.debug_level & crate::debug::TRACE_ALL != 0
             || (!self.traced.is_empty() && self.traced.contains(&word));
         let mut args = self.arg_lists.pop().unwrap_or_default();
@@ -633,6 +683,16 @@ impl<'h> Engine<'h> {
         if has_args {
             self.input.bump();
             while self.collect_argument(&mut args, &started)? {}
+            // only a few builtins know what to do with another builtin
+            let takes_builtins = matches!(def, Def::Builtin(id)
+                if matches!(builtins::TABLE[id].name, "define" | "pushdef" | "indir" | "builtin"));
+            if !takes_builtins {
+                for a in args.iter_mut().skip(1) {
+                    if matches!(a, Arg::Builtin(_)) {
+                        *a = Arg::Text(Vec::new());
+                    }
+                }
+            }
         }
         let outer = self.call_at.replace(started.clone());
         if traced {
@@ -646,6 +706,9 @@ impl<'h> Engine<'h> {
             crate::debug::trace_post(self, call_id, &args, expansion.as_deref());
         }
         self.call_at = outer;
+        if self.pending_exit {
+            return Err(Stop::Exit(1));
+        }
         if let Some(text) = expansion {
             self.input.push_text(text, started);
         }
@@ -667,20 +730,25 @@ impl<'h> Engine<'h> {
         args: &mut Vec<Arg>,
         started: &crate::input::Location,
     ) -> Flow<bool> {
-        // leading unquoted whitespace is not part of an argument
+        // an unfinished argument is reported where it starts
+        let arg_at = self.input.location();
+        // leading unquoted whitespace is not part of an argument, unless a
+        // delimiter starts with it
         while let Peek::Byte(b) = self.input.peek() {
-            if !is_space(b) {
+            if !is_space(b) || self.at_delimiter(b) {
                 break;
             }
             self.input.bump();
         }
         let mut text = self.input.buffer();
         let mut builtin = None;
+        let mut warned = false;
         let mut level = 0usize;
         let more = loop {
             match self.next_token(&mut text)? {
                 Token::Eof => {
-                    self.call_at = Some(started.clone());
+                    let _ = started;
+                    self.call_at = Some(arg_at);
                     return self.fatal("end of file in argument list");
                 }
                 Token::Comma if level == 0 => break true,
@@ -704,9 +772,22 @@ impl<'h> Engine<'h> {
                 }
                 Token::Builtin(id) => {
                     // only an argument that is nothing else carries it
-                    if text.is_empty() {
+                    if text.is_empty() && builtin.is_none() && !warned {
                         builtin = Some(id);
+                    } else {
+                        builtin = None;
+                        if !warned {
+                            warned = true;
+                            self.warn("cannot concatenate builtin tokens")?;
+                        }
                     }
+                }
+            }
+            if builtin.is_some() && !text.is_empty() {
+                builtin = None;
+                if !warned {
+                    warned = true;
+                    self.warn("cannot concatenate builtin tokens")?;
                 }
             }
         };
@@ -733,7 +814,10 @@ impl<'h> Engine<'h> {
                 d if d.is_ascii_digit() => {
                     let mut j = i + 1;
                     let mut n = 0usize;
-                    while j < body.len() && body[j].is_ascii_digit() {
+                    while j < body.len()
+                        && body[j].is_ascii_digit()
+                        && (j == i + 1 || !self.traditional)
+                    {
                         n = n
                             .saturating_mul(10)
                             .saturating_add((body[j] - b'0') as usize);
@@ -770,6 +854,10 @@ impl<'h> Engine<'h> {
             }
         }
         out
+    }
+
+    pub(crate) fn rquote_len(&self) -> usize {
+        self.rquote.len()
     }
 
     /// `text` between the current quote delimiters.

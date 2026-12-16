@@ -1,1 +1,9 @@
-m4:regex.m4:3: ERROR: end of file in string
+m4:regex.m4:10: bad regular expression: `\(a\)\2': Invalid back reference
+m4:regex.m4:10: bad regular expression: `\(': Unmatched ( or \(
+m4:regex.m4:10: bad regular expression: `\)': Unmatched ) or \)
+m4:regex.m4:10: bad regular expression: `[a': Unmatched [, [^, [:, [., or [=
+m4:regex.m4:10: bad regular expression: `a\': Trailing backslash
+m4:regex.m4:12: Warning: trailing \ ignored in replacement
+m4:regex.m4:12: bad regular expression `[': Invalid regular expression
+m4:regex.m4:12: Warning: too few arguments to builtin `patsubst'
+m4:regex.m4:13: Warning: \0 will disappear, use \& instead in replacements

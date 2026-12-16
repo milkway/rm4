@@ -26,5 +26,76 @@ m4trace: -1- id 25: regexp
 m4trace: -1- id 26: regexp
 m4trace: -1- id 27: regexp
 m4trace: -1- id 28: regexp
-m4trace: -1- id 29: regexp
-m4:trace-regex.m4:3: ERROR: end of file in string
+m4trace: -1- id 29: changequote
+m4trace: -1- id 30: regexp
+m4trace: -1- id 31: regexp
+m4trace: -1- id 32: regexp
+m4trace: -1- id 33: regexp
+m4trace: -1- id 34: regexp
+m4trace: -1- id 35: changequote
+m4trace: -1- id 36: regexp
+m4trace: -1- id 37: regexp
+m4trace: -1- id 38: regexp
+m4trace: -1- id 39: regexp
+m4trace: -1- id 40: regexp
+m4trace: -1- id 41: regexp
+m4trace: -1- id 42: regexp
+m4trace: -1- id 43: regexp
+m4trace: -1- id 44: regexp
+m4trace: -1- id 45: regexp
+m4trace: -1- id 46: regexp
+m4trace: -1- id 47: regexp
+m4trace: -1- id 48: regexp
+m4trace: -1- id 49: regexp
+m4trace: -1- id 50: regexp
+m4trace: -1- id 51: regexp
+m4:trace-regex.m4:10: bad regular expression: `\(a\)\2': Invalid back reference
+m4trace: -1- id 52: regexp
+m4:trace-regex.m4:10: bad regular expression: `\(': Unmatched ( or \(
+m4trace: -1- id 53: regexp
+m4:trace-regex.m4:10: bad regular expression: `\)': Unmatched ) or \)
+m4trace: -1- id 54: regexp
+m4:trace-regex.m4:10: bad regular expression: `[a': Unmatched [, [^, [:, [., or [=
+m4trace: -1- id 55: regexp
+m4:trace-regex.m4:10: bad regular expression: `a\': Trailing backslash
+m4trace: -1- id 56: regexp
+m4trace: -1- id 57: regexp
+m4trace: -1- id 58: regexp
+m4trace: -1- id 59: regexp
+m4trace: -1- id 60: regexp
+m4trace: -1- id 61: regexp
+m4trace: -1- id 62: patsubst
+m4trace: -1- id 63: patsubst
+m4trace: -1- id 64: patsubst
+m4trace: -1- id 65: patsubst
+m4trace: -1- id 66: patsubst
+m4trace: -1- id 67: patsubst
+m4trace: -1- id 68: patsubst
+m4trace: -1- id 69: patsubst
+m4:trace-regex.m4:12: Warning: trailing \ ignored in replacement
+m4trace: -1- id 70: patsubst
+m4trace: -1- id 71: patsubst
+m4trace: -1- id 72: patsubst
+m4trace: -1- id 73: patsubst
+m4trace: -1- id 74: patsubst
+m4trace: -1- id 75: patsubst
+m4trace: -1- id 76: patsubst
+m4trace: -1- id 77: patsubst
+m4:trace-regex.m4:12: bad regular expression `[': Invalid regular expression
+m4trace: -1- id 78: patsubst
+m4:trace-regex.m4:12: Warning: too few arguments to builtin `patsubst'
+m4trace: -1- id 79: patsubst
+m4:trace-regex.m4:13: Warning: \0 will disappear, use \& instead in replacements
+m4trace: -1- id 80: patsubst
+m4trace: -1- id 81: patsubst
+m4trace: -1- id 82: patsubst
+m4trace: -1- id 83: patsubst
+m4trace: -1- id 84: patsubst
+m4trace: -1- id 85: regexp
+m4trace: -1- id 86: regexp
+m4trace: -1- id 87: regexp
+m4trace: -1- id 88: regexp
+m4trace: -1- id 89: regexp
+m4trace: -1- id 90: regexp
+m4trace: -1- id 91: regexp
+m4trace: -1- id 92: regexp

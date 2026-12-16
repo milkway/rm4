@@ -59,6 +59,16 @@ impl Input {
         if text.is_empty() {
             self.recycle(text);
         } else {
+            // text that has been read to its end goes first, so that a
+            // macro that expands to a call of itself does not pile it up
+            while let Some(Frame::Text { data, pos, .. }) = self.stack.last() {
+                if *pos < data.len() {
+                    break;
+                }
+                if let Some(Frame::Text { data, .. }) = self.stack.pop() {
+                    self.recycle(data);
+                }
+            }
             self.stack.push(Frame::Text {
                 data: text,
                 pos: 0,

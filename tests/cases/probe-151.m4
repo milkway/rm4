@@ -1,0 +1,1 @@
+mkstemp(`/missing/path/X')

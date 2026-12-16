@@ -14,6 +14,7 @@ pub(crate) enum EvalError {
     ModuloByZero,
     NegativeExponent,
     InvalidNumber,
+    TooDeep,
 }
 
 impl EvalError {
@@ -28,6 +29,7 @@ impl EvalError {
             EvalError::ModuloByZero => "modulo by zero in eval",
             EvalError::NegativeExponent => "negative exponent in eval",
             EvalError::InvalidNumber => "invalid number in eval",
+            EvalError::TooDeep => "bad expression in eval (nested too deeply)",
         }
     }
 }
@@ -70,9 +72,21 @@ enum Tok {
 struct Parser<'a> {
     s: &'a [u8],
     pos: usize,
-    /// `=` was used for equality
-    pub assign_seen: bool,
+    /// how many times `=` was used for equality
+    assign_seen: u32,
+    /// The first arithmetic error (division by zero, negative exponent).
+    /// The expression is parsed to its end all the same: a syntax error
+    /// further on is what gets reported.
+    arith: Option<EvalError>,
+    /// Inside the side of `||` or `&&` that the other side has decided:
+    /// arithmetic errors there do not count.
+    dead: u32,
+    /// Open parentheses.
+    depth: u32,
 }
+
+/// How deep parentheses may nest; the parser recurses once per level.
+const MAX_NESTING: u32 = 500;
 
 type R = Result<i32, EvalError>;
 
@@ -171,18 +185,22 @@ impl<'a> Parser<'a> {
     fn number(&mut self) -> Tok {
         let s = self.s;
         let mut base = 10u32;
+        let mut prefixed = false;
         if s[self.pos] == b'0' {
             self.pos += 1;
             match s.get(self.pos) {
                 Some(b'x') | Some(b'X') => {
+                    prefixed = true;
                     base = 16;
                     self.pos += 1;
                 }
                 Some(b'b') | Some(b'B') => {
+                    prefixed = true;
                     base = 2;
                     self.pos += 1;
                 }
                 Some(b'r') | Some(b'R') => {
+                    prefixed = true;
                     self.pos += 1;
                     base = 0;
                     while let Some(d) = s.get(self.pos).filter(|d| d.is_ascii_digit()) {
@@ -225,7 +243,7 @@ impl<'a> Parser<'a> {
         // a number ends at something that is not a letter or a digit, and a
         // radix prefix needs digits after it
         if s.get(self.pos).is_some_and(|c| c.is_ascii_alphanumeric())
-            || (self.pos == digits_from && base != 8)
+            || (self.pos == digits_from && prefixed)
         {
             return Tok::BadNumber;
         }
@@ -239,21 +257,22 @@ impl<'a> Parser<'a> {
         t
     }
 
+    fn fail(&mut self, e: EvalError) {
+        if self.dead == 0 && self.arith.is_none() {
+            self.arith = Some(e);
+        }
+    }
+
     fn logical_or(&mut self) -> R {
         let mut v = self.logical_and()?;
         while self.peek() == Tok::LOr {
             self.lex();
-            // the right side is parsed either way; when the left decides,
-            // its division by zero is not an error
-            let right = self.logical_and();
-            if v != 0 {
-                match right {
-                    Ok(_) | Err(EvalError::DivideByZero) | Err(EvalError::ModuloByZero) => v = 1,
-                    Err(e) => return Err(e),
-                }
-            } else {
-                v = (right? != 0) as i32;
-            }
+            // the right side is parsed either way
+            let decided = v != 0;
+            self.dead += decided as u32;
+            let right = self.logical_and()?;
+            self.dead -= decided as u32;
+            v = (decided || right != 0) as i32;
         }
         Ok(v)
     }
@@ -262,15 +281,11 @@ impl<'a> Parser<'a> {
         let mut v = self.or()?;
         while self.peek() == Tok::LAnd {
             self.lex();
-            let right = self.or();
-            if v == 0 {
-                match right {
-                    Ok(_) | Err(EvalError::DivideByZero) | Err(EvalError::ModuloByZero) => v = 0,
-                    Err(e) => return Err(e),
-                }
-            } else {
-                v = (right? != 0) as i32;
-            }
+            let decided = v == 0;
+            self.dead += decided as u32;
+            let right = self.or()?;
+            self.dead -= decided as u32;
+            v = (!decided && right != 0) as i32;
         }
         Ok(v)
     }
@@ -312,7 +327,7 @@ impl<'a> Parser<'a> {
                 }
                 Tok::Assign => {
                     self.lex();
-                    self.assign_seen = true;
+                    self.assign_seen += 1;
                     v = (v == self.comparison()?) as i32;
                 }
                 Tok::NotEq => {
@@ -390,17 +405,19 @@ impl<'a> Parser<'a> {
                     self.lex();
                     let r = self.exponent()?;
                     if r == 0 {
-                        return Err(EvalError::DivideByZero);
+                        self.fail(EvalError::DivideByZero);
+                    } else {
+                        v = v.wrapping_div(r);
                     }
-                    v = v.wrapping_div(r);
                 }
                 Tok::Modulo => {
                     self.lex();
                     let r = self.exponent()?;
                     if r == 0 {
-                        return Err(EvalError::ModuloByZero);
+                        self.fail(EvalError::ModuloByZero);
+                    } else {
+                        v = v.wrapping_rem(r);
                     }
-                    v = v.wrapping_rem(r);
                 }
                 _ => return Ok(v),
             }
@@ -408,55 +425,55 @@ impl<'a> Parser<'a> {
     }
 
     fn exponent(&mut self) -> R {
-        let v = self.unary()?;
-        if self.peek() != Tok::Exp {
-            return Ok(v);
+        // right-associative: collect the operands, then fold from the right
+        let mut operands = vec![self.unary()?];
+        while self.peek() == Tok::Exp {
+            self.lex();
+            operands.push(self.unary()?);
         }
-        self.lex();
-        // right-associative
-        let e = self.exponent()?;
-        if e < 0 {
-            return Err(EvalError::NegativeExponent);
+        let mut e = operands.pop().unwrap_or(0);
+        while let Some(v) = operands.pop() {
+            e = if e < 0 {
+                self.fail(EvalError::NegativeExponent);
+                0
+            } else if v == 0 && e == 0 {
+                self.fail(EvalError::DivideByZero);
+                0
+            } else {
+                v.wrapping_pow(e as u32)
+            };
         }
-        if v == 0 && e == 0 {
-            return Err(EvalError::DivideByZero);
-        }
-        let mut result: i32 = 1;
-        for _ in 0..e {
-            result = result.wrapping_mul(v);
-            if result == 0 {
-                break;
-            }
-        }
-        Ok(result)
+        Ok(e)
     }
 
     fn unary(&mut self) -> R {
-        match self.peek() {
-            Tok::Plus => {
-                self.lex();
-                self.unary()
-            }
-            Tok::Minus => {
-                self.lex();
-                Ok(self.unary()?.wrapping_neg())
-            }
-            Tok::Not => {
-                self.lex();
-                Ok(!self.unary()?)
-            }
-            Tok::LNot => {
-                self.lex();
-                Ok((self.unary()? == 0) as i32)
-            }
-            _ => self.simple(),
+        // prefix operators, applied innermost first
+        let mut ops = Vec::new();
+        while let t @ (Tok::Plus | Tok::Minus | Tok::Not | Tok::LNot) = self.peek() {
+            self.lex();
+            ops.push(t);
         }
+        let mut v = self.simple()?;
+        while let Some(op) = ops.pop() {
+            v = match op {
+                Tok::Minus => v.wrapping_neg(),
+                Tok::Not => !v,
+                Tok::LNot => (v == 0) as i32,
+                _ => v,
+            };
+        }
+        Ok(v)
     }
 
     fn simple(&mut self) -> R {
         match self.lex() {
             Tok::LeftP => {
+                if self.depth >= MAX_NESTING {
+                    return Err(EvalError::TooDeep);
+                }
+                self.depth += 1;
                 let v = self.logical_or()?;
+                self.depth -= 1;
                 match self.lex() {
                     Tok::RightP => Ok(v),
                     Tok::BadOp => Err(EvalError::InvalidOperator),
@@ -474,17 +491,23 @@ impl<'a> Parser<'a> {
     }
 }
 
-/// The value of `expr`, and whether `=` stood for `==` in it.
-pub(crate) fn evaluate(expr: &[u8]) -> (Result<i32, EvalError>, bool) {
+/// The value of `expr`, and how many times `=` stood for `==` in it.
+pub(crate) fn evaluate(expr: &[u8]) -> (Result<i32, EvalError>, u32) {
     let mut p = Parser {
         s: expr,
         pos: 0,
-        assign_seen: false,
+        assign_seen: 0,
+        arith: None,
+        dead: 0,
+        depth: 0,
     };
     let v = p.logical_or();
     let v = match v {
         Ok(v) => match p.lex() {
-            Tok::Eof => Ok(v),
+            Tok::Eof => match p.arith.take() {
+                Some(e) => Err(e),
+                None => Ok(v),
+            },
             Tok::BadOp => Err(EvalError::InvalidOperator),
             Tok::BadNumber => Err(EvalError::InvalidNumber),
             _ => Err(EvalError::ExcessInput),

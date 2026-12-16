@@ -1,0 +1,1 @@
+regexp(`héllo',`h.llo') regexp(`héllo',`h[^x]llo') regexp(`héllo',`h\W+llo') regexp(`héllo',`é') regexp(`héllo',`h[é]llo') regexp(`日本語',`^...$') len(`é') index(`héllo',`l') substr(`héllo',1,2) translit(`héllo',`é',`e') regexp(`héllo',`\w+',`\&') patsubst(`héé',`.',`x') patsubst(`é',`',`-')

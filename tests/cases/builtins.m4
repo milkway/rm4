@@ -25,7 +25,7 @@ divert`'divnum divert(x)divnum divert()divnum
 ')w2
 ')dnl
 16: define(`e1',`$1$1')e1(e1(x)) define(`a1',`$2')a1(1,(2,3)) a1(1,`2,3') a1(1,2,3) a1(1, ( 2 ) ) define(`q1',``$1'')q1(len(x)) q1(`len(x)')
-17: `'`'x`' `a'`b' ``a'' `a `b' c' `` '
-18: define(`n1',)n1[n1()] define(`n2',`$0:$1:$2')n2 n2() n2(a) n2(a,b,c) define(`n3',`$#')n3 n3() n3(,) n3((,))
+17: `'`'x`' `a'`b' ``a'' `a `b' c' `` ''
+18: define(`n1',)n1[n1()] define(`n2',``$0':$1:$2')n2 n2() n2(a) n2(a,b,c) define(`n3',`$#')n3 n3() n3(,) n3((,))
 19: format(`%s %s',`a',`b') format(`%5.2f',`3.14159') format(`%d %d',`07',`0x1f') format(`%x',`-1') format(`%c%c',`72',`105') format(`%10.3e|',`12345.678') format(`%G %g %g %g',`1e-10',`100000',`1000000',`0.5') format(`%#x %#o %+d % d',`255',`8',`5',`5') format(`%-8s|%8s|',`ab',`cd') format(`%03d|%-3d|%3d',`5',`5',`5') format(`%.3s',`abcdef') format(`%5%') format(`%a',`1') format(`%.0f %.0f',`0.5',`1.5') format(`%ld %hhd',`5',`6') format(`abc%')
 20: errprint(`a',`b')errprint()

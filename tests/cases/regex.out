@@ -1,3 +1,10 @@
 1: 0 [] abcabc|abc foobar foo|bar aaa| ab| x|y|
 2: 0 0 abc a a] a^ bc \   -1
-3: one [ ] t e n o two [ ] b  
+3: one [ ] t e n o two [ ] b
+3b: a b -1 b -1
+4: 0 0 a -1 -1 2 0 3 0 0 -1 0 a a
+5: 0 abab      -1 a{1,2} a|b (a) a{
+6: <hello> <world> >hello hello< > a
+> b xx xbxxcx aabbcc \&\&\& ac axc abc x x XbX Xoo Xar abc  abc
+7: aXXbXXc cbacba a[]c xx [a][]
+8: 0 -1 0 [	] [a] [] abc bc c [b][a][b]

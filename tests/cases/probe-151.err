@@ -1,0 +1,1 @@
+m4:probe-151.m4:1: mkstemp: cannot create tempfile `/missing/path/X': No such file or directory

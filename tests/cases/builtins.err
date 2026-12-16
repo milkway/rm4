@@ -34,4 +34,7 @@ m4:builtins.m4:8: Warning: excess arguments to builtin `ifdef' ignored
 m4:builtins.m4:9: Warning: cannot concatenate builtin `define'
 m4:builtins.m4:22: non-numeric argument to builtin `divert'
 m4:builtins.m4:22: empty string treated as 0 in builtin `divert'
-m4:builtins.m4:28: ERROR: end of file in string
+m4:builtins.m4:30: non-numeric argument 0x1f
+m4:builtins.m4:30: Warning: unrecognized specifier in `%5%'
+m4:builtins.m4:30: Warning: unrecognized specifier in `abc%'
+a b

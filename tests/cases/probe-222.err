@@ -1,0 +1,4 @@
+m4:probe-222.m4:1: undefined macro `zzz'
+m4:probe-222.m4:1: undefined macro `aaa'
+divert:	<divert>
+len:	<len>

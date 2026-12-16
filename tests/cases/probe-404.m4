@@ -1,0 +1,1 @@
+patsubst(`abc',`\(b\)\|\(c\)',`[\1|\2]') patsubst(`hello world',`o',`\\') patsubst(`ab',`a',`\') patsubst(`ab',`.',`\&\&') patsubst(`ab',`x*',`-') patsubst(`a.b',`\.',`\\.') patsubst(`ab',`\(a\)',`\2')

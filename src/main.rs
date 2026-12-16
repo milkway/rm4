@@ -21,27 +21,28 @@ impl Host for System {
         let mut cmd = Command::new("/bin/sh");
         cmd.arg("-c").arg(std::ffi::OsStr::from_bytes(command));
         cmd.stdin(Stdio::inherit()).stderr(Stdio::inherit());
-        if capture {
-            cmd.stdout(Stdio::piped());
-        }
-        let output = cmd.output().ok()?;
         use std::os::unix::process::ExitStatusExt;
-        let status = match output.status.code() {
+        // `syscmd` writes where m4 writes; only `esyscmd` is captured
+        let (stdout, exit) = if capture {
+            let output = cmd.stdout(Stdio::piped()).output().ok()?;
+            (output.stdout, output.status)
+        } else {
+            (Vec::new(), cmd.stdout(Stdio::inherit()).status().ok()?)
+        };
+        let status = match exit.code() {
             Some(code) => code,
             // killed by a signal: GNU m4 reports the signal number << 8
-            None => output.status.signal().unwrap_or(0) << 8,
+            None => exit.signal().unwrap_or(0) << 8,
         };
-        if !capture {
-            let _ = self.out.write_all(&output.stdout);
-        }
-        Some((output.stdout, status))
+        Some((stdout, status))
     }
 
     fn make_temp(&mut self, template: &[u8]) -> Result<Vec<u8>, String> {
         if !template.ends_with(b"XXXXXX") {
-            // GNU m4 appends the placeholder when the template lacks it
+            // the placeholder is completed to six characters
+            let have = template.iter().rev().take_while(|&&b| b == b'X').count();
             let mut t = template.to_vec();
-            t.extend_from_slice(b"XXXXXX");
+            t.resize(t.len() + 6 - have, b'X');
             return self.make_temp(&t);
         }
         let stem = &template[..template.len() - 6];
@@ -60,9 +61,11 @@ impl Host for System {
                 name.push(CHARS[(state % CHARS.len() as u64) as usize]);
             }
             let path = String::from_utf8_lossy(&name).into_owned();
+            use std::os::unix::fs::OpenOptionsExt;
             match std::fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)
+                .mode(0o600)
                 .open(&path)
             {
                 Ok(_) => return Ok(name),
@@ -94,30 +97,27 @@ fn os_message(e: &std::io::Error) -> String {
 
 const HELP: &str = "\
 Usage: rm4 [OPTION]... [FILE]...
-Process macros in FILEs. If no FILE or if FILE is `-', standard input is read.
+Expand the macros in each FILE, in order, and write the result to standard
+output. Without a FILE, or for the FILE `-', standard input is read.
 
-Operation modes:
-      --help                   display this help and exit
-      --version                output version information and exit
-  -E, --fatal-warnings         stop execution after first warning
-  -P, --prefix-builtins        force a `m4_' prefix to all builtins
-  -Q, --quiet, --silent        suppress some warnings for builtins
+  -D, --define=NAME[=VALUE]    define NAME before reading the files
+  -U, --undefine=NAME          remove the definition of NAME
+  -I, --include=DIRECTORY      also look for included files in DIRECTORY
+  -s, --synclines              write `#line NUMBER FILE' lines
+  -P, --prefix-builtins        every builtin is called m4_NAME
+  -G, --traditional            no GNU extensions
+  -g, --gnu                    GNU extensions (the default; undoes -G)
+  -E, --fatal-warnings         once: fail if anything was reported;
+                               twice: stop at the first report
+  -Q, --quiet, --silent        no warnings about the number of arguments
+  -L, --nesting-limit=NUMBER   how deep calls may nest [0: no limit]
+  -d, --debug[=FLAGS]          what traces show (default `aeq')
+  -t, --trace=NAME             trace NAME once it is defined
+  -l, --arglength=NUMBER       how much of each argument a trace shows
+      --help                   show this help
+      --version                show the version
 
-Preprocessor features:
-  -D, --define=NAME[=VALUE]    define NAME as having VALUE, or empty
-  -I, --include=DIRECTORY      append DIRECTORY to include path
-  -s, --synclines              generate `#line NUM \"FILE\"' lines
-  -U, --undefine=NAME          undefine NAME
-
-Limits control:
-  -G, --traditional            suppress all GNU extensions
-  -L, --nesting-limit=NUMBER   change artificial nesting limit [0=unlimited]
-
-Debugging:
-  -d, --debug[=FLAGS]          set debug level (no FLAGS implies `aeq')
-  -t, --trace=NAME             trace NAME when it is defined
-
-Accepted and ignored, for compatibility: -B, -H, -S, -T, -i, -l, -g.
+Accepted and ignored, for compatibility: -B, -H, -S, -T, -W, -i, -e.
 Not implemented: -F/--freeze-state, -R/--reload-state, --debugfile.
 ";
 
@@ -194,7 +194,8 @@ fn main() {
                 "quiet" | "silent" => options.quiet = true,
                 "synclines" => options.sync_lines = true,
                 "traditional" => options.traditional = true,
-                "gnu" | "interactive" => {}
+                "gnu" => options.traditional = false,
+                "interactive" => {}
                 "define" => actions.push(define(&need(&mut i))),
                 "undefine" => actions.push(Action::Undefine(need(&mut i))),
                 "include" => options.include_dirs.push(need(&mut i)),
@@ -203,7 +204,8 @@ fn main() {
                     options.nesting_limit = need(&mut i).parse().unwrap_or(0);
                 }
                 "debug" => options.debug = Some(value.clone().unwrap_or_default()),
-                "arglength" | "word-regexp" | "hashsize" => {
+                "arglength" => options.trace_length = need(&mut i).parse().unwrap_or(0),
+                "word-regexp" | "hashsize" => {
                     need(&mut i);
                 }
                 "freeze-state" | "reload-state" | "debugfile" | "error-output" => {
@@ -237,7 +239,8 @@ fn main() {
                 'Q' => options.quiet = true,
                 's' => options.sync_lines = true,
                 'G' => options.traditional = true,
-                'g' | 'i' | 'e' => {}
+                'g' => options.traditional = false,
+                'i' | 'e' => {}
                 'D' => actions.push(define(&need(&mut i, &mut k))),
                 'U' => actions.push(Action::Undefine(need(&mut i, &mut k))),
                 'I' => options.include_dirs.push(need(&mut i, &mut k)),
@@ -247,7 +250,8 @@ fn main() {
                     options.debug = Some(rest.clone());
                     k = cluster.len();
                 }
-                'B' | 'H' | 'S' | 'T' | 'l' | 'W' => {
+                'l' => options.trace_length = need(&mut i, &mut k).parse().unwrap_or(0),
+                'B' | 'H' | 'S' | 'T' | 'W' => {
                     // sizes of tables this implementation does not have
                     if rest.is_empty() {
                         i += 1;
