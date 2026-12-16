@@ -1,0 +1,86 @@
+---
+layout: ../../layouts/MdxLayout.astro
+title: Rust library
+description: "Embedding rm4: the Processor, the Host, and running untrusted input."
+---
+import M4Example from '../../components/M4Example.astro';
+import Callout from '../../components/Callout.astro';
+
+
+# Rust library
+
+The same engine that the `rm4` program runs is a library. It never touches
+the outside world by itself: files, commands, temporary files and the two
+output streams all go through a **host** that the caller supplies.
+
+## One call
+
+```rust
+let out = rm4::expand_str("define(`hi', `Hello, $1!')hi(`world')")?;
+assert_eq!(out, "Hello, world!");
+```
+
+`expand_str` uses a host with no files and no shell. `Err` carries the
+diagnostics when the run fails.
+
+## A session
+
+```rust
+use rm4::{MemoryHost, Options, Processor};
+
+let mut host = MemoryHost::default();
+host.files.insert("lib.m4".into(), b"define(`twice', `$1$1')".to_vec());
+
+let options = Options {
+    program: "m4".into(),
+    call_limit: 1_000_000,
+    ..Options::default()
+};
+let mut m4 = Processor::new(&mut host, &options);
+m4.define("NAME", "Ada");
+m4.process_file("lib.m4")?;
+m4.process("page", b"twice(NAME)\n");
+let status = m4.finish();
+
+assert_eq!(status, 0);
+assert_eq!(host.stdout, b"AdaAda\n");
+```
+
+`Options` has a field for each command-line option. `finish` flushes the
+diversions, runs what `m4wrap` kept, and returns the exit status.
+
+## The host
+
+```rust
+pub trait Host {
+    fn read_file(&mut self, name: &str) -> Result<Vec<u8>, String>;
+    fn run_command(&mut self, command: &[u8], capture: bool) -> Option<(Vec<u8>, i32)>;
+    fn make_temp(&mut self, template: &[u8]) -> Result<Vec<u8>, String>;
+    fn stdout(&mut self, text: &[u8]);
+    fn stderr(&mut self, text: &[u8]);
+}
+```
+
+Five functions are all that m4 needs from its surroundings. `MemoryHost`
+answers `include` from a map of names to contents, refuses commands and
+temporary files, and collects the output. A browser build hands the engine
+a host like it; the command-line program has one that uses the real file
+system and `/bin/sh`.
+
+Input and output are bytes. m4 does not care about the encoding, and
+neither does the engine.
+
+## Input you did not write
+
+m4 is a programming language, and a macro can loop for ever. Three settings
+keep a run bounded:
+
+| Setting | Bounds |
+|---|---|
+| `Options::call_limit` | the number of macro calls in a run |
+| `Options::nesting_limit` | how deep calls nest (100 000 when unset) |
+| the host | what can be read, and whether anything can be run |
+
+The regular-expression matcher is bounded as well: nesting, compiled size
+and the number of steps of a search all have limits, and a search given up
+is an error, never a wrong answer.

@@ -1,0 +1,5 @@
+len(`macro')
+index(`macro processor', `pro')
+substr(`macro processor', 6, 4)
+translit(`hello world', `a-z', `A-Z')
+translit(`2026-12-16', `-', `/')

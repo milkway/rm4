@@ -1,0 +1,87 @@
+---
+layout: ../../layouts/MdxLayout.astro
+title: Command line
+description: "The options of the rm4 program."
+---
+import M4Example from '../../components/M4Example.astro';
+import Callout from '../../components/Callout.astro';
+import ex_defines from '../../assets/examples/defines.m4?raw';
+import ex_trace from '../../assets/examples/trace.m4?raw';
+import ex_errors from '../../assets/examples/errors.m4?raw';
+
+
+# Command line
+
+```sh
+rm4 [OPTION]... [FILE]...
+```
+
+The files are read in order as one input. The exit status is 0 when nothing
+went wrong, 1 after an error (a file that cannot be read, an expression
+`eval` cannot parse), or whatever `m4exit` was given.
+
+| Option | What it does |
+|---|---|
+| `-D NAME[=VALUE]` | define a macro before the files are read |
+| `-U NAME` | remove a definition |
+| `-I DIRECTORY` | one more place where `include` looks |
+| `-s` | write `#line` lines, so a compiler can report the original file |
+| `-P` | every builtin gets the prefix `m4_` (`m4_define`, `m4_dnl`, …) |
+| `-G` | traditional m4: no GNU extensions |
+| `-g` | GNU extensions again (the default) |
+| `-E` | once: exit 1 if anything was reported; twice: stop at the first report |
+| `-Q` | no warnings about the number of arguments |
+| `-L NUMBER` | how deep macro calls may nest |
+| `-d[FLAGS]` | what traces show |
+| `-t NAME` | trace this macro |
+| `-l NUMBER` | cut what a trace shows of each argument |
+
+Long forms (`--define`, `--include`, `--synclines`, `--prefix-builtins`,
+`--traditional`, `--fatal-warnings`, `--quiet`, `--nesting-limit`,
+`--debug`, `--trace`, `--arglength`) work too. GNU m4's options for table
+sizes are accepted and ignored. Frozen state files (`-F`, `-R`) are not
+implemented.
+
+## Definitions from outside
+
+<M4Example code={ex_defines} args={['-D', 'NAME=Ada', '-D', 'DEBUG']} />
+
+## Prefixed builtins
+
+With `-P` the plain words `define`, `index`, `len`, `format` are text again,
+which is what you want when m4 runs over prose or source code.
+
+```sh
+echo 'm4_define(`x', `1')x, and define is just a word' | rm4 -P
+# 1, and define is just a word
+```
+
+## Seeing what happens
+
+`-t name` traces a macro; `-d` chooses what a trace shows. `-dV` shows
+everything.
+
+<M4Example code={ex_trace} args={['-daeq', '-t', 'double']} />
+
+| Flag | Shows |
+|---|---|
+| `a` | the arguments of each call |
+| `e` | what each call expands to |
+| `q` | quotes around arguments and expansions |
+| `t` | every macro call, not only the traced ones |
+| `c` | a line when a call is seen, one when its arguments are complete, one for the result |
+| `x` | a number for each call |
+| `f` `l` | the file and the line |
+| `p` `i` | the path a file was found at; when the input changes file |
+| `V` | all of the above |
+
+Inside the input, `traceon(name)`, `traceoff(name)` and `debugmode(flags)`
+do the same, and `dumpdef(name)` prints a definition.
+
+## Diagnostics
+
+Messages go to standard error with the file and the line. Reports like the
+ones below do not stop the run, and the exit status stays 0, as in GNU m4;
+with `-E` any of them makes the run fail.
+
+<M4Example code={ex_errors} stacked />

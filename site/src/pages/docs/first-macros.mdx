@@ -1,0 +1,62 @@
+---
+layout: ../../layouts/MdxLayout.astro
+title: Your first macros
+description: "Defining macros, passing arguments, and how m4 reads its input."
+---
+import M4Example from '../../components/M4Example.astro';
+import Callout from '../../components/Callout.astro';
+import ex_define from '../../assets/examples/define.m4?raw';
+import ex_args from '../../assets/examples/args.m4?raw';
+import ex_quote1 from '../../assets/examples/quote1.m4?raw';
+
+
+# Your first macros
+
+m4 copies its input to its output. Along the way it looks for **names** it
+knows, and replaces each with its definition. That is the whole idea; the
+rest is detail.
+
+## Defining a macro
+
+`define(name, text)` teaches m4 a name. Inside the text, `$1`, `$2`, … stand
+for the arguments of each call.
+
+<M4Example code={ex_define} />
+
+Three things in those three lines are worth a second look.
+
+- **The quotes.** `` ` `` opens a quoted string and `'` closes it. Quoted
+  text is not looked at for macros: one level of quotes is removed and the
+  rest goes through. Quote both arguments of `define` as a habit.
+- **`dnl`** throws away the rest of the line, the newline included. Without
+  it, the line of the `define` would leave an empty line in the output.
+- **The parenthesis touches the name.** `greeting (x)` is the macro with no
+  arguments followed by the text `(x)`.
+
+## Arguments
+
+<M4Example code={ex_args} />
+
+| In a definition | Stands for |
+|---|---|
+| `$1` … `$9` | the arguments, in order (GNU m4 goes on: `$10`, `$11`, …) |
+| `$0` | the macro's own name |
+| `$#` | how many arguments the call had |
+| `$*` | all the arguments, joined by commas |
+| `$@` | the same, each one quoted |
+
+`show()` has **one** argument, the empty one; only `show` without
+parentheses has none. Blanks and newlines *before* an argument are dropped,
+those after it are kept. `shift` returns its arguments without the first,
+which is how a macro walks a list: `last` above calls itself until one
+argument is left.
+
+## What m4 does with the result
+
+The text a macro expands to is not written out: it is put back in front of
+the input and **read again**. That is what lets one macro call another, and
+it is why quoting matters.
+
+<M4Example code={ex_quote1} />
+
+The next page, [Quoting & rescanning](/docs/quoting), is about exactly this.

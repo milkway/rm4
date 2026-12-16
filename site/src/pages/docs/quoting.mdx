@@ -1,0 +1,61 @@
+---
+layout: ../../layouts/MdxLayout.astro
+title: Quoting & rescanning
+description: "How many times m4 reads a piece of text, and how quotes control it."
+---
+import M4Example from '../../components/M4Example.astro';
+import Callout from '../../components/Callout.astro';
+import ex_quote2 from '../../assets/examples/quote2.m4?raw';
+import ex_quote3 from '../../assets/examples/quote3.m4?raw';
+import ex_joined from '../../assets/examples/joined.m4?raw';
+
+
+# Quoting & rescanning
+
+Most surprises in m4 have one cause: text is read more often than its author
+counted. Two rules cover it.
+
+1. **Arguments are expanded while they are collected**, before the macro
+   sees them, unless they are quoted.
+2. **A macro's expansion is read again**, as if it had been in the input.
+
+Each reading removes one level of quotes.
+
+<M4Example code={ex_quote2} />
+
+`a` becomes `b`, which is read again and becomes `c`. In `show(a)` that
+happens while the argument is collected. In ``show(`a')`` the argument
+arrives as `a`, goes into the brackets, and the result is read again: `c`
+once more. Only two levels of quotes carry the letter `a` to the output.
+
+<Callout type="tip">
+Quote every argument once, and once more for each time the text will be
+read again before it should be expanded. When a macro produces something
+strange, count the readings.
+</Callout>
+
+## Other quote characters
+
+Text that is full of `` ` `` and `'` (English prose, shell scripts) is easier
+with other delimiters. `changequote` sets them; without arguments it brings
+the default pair back.
+
+<M4Example code={ex_quote3} />
+
+## Keeping words apart
+
+A pair of quotes with nothing inside, `` `' ``, expands to nothing and yet
+separates what is on either side. The last example uses it so that `$1` and
+`$2` do not run into the words around them.
+
+The opposite also happens. A name that ends where an expansion ends can join
+the text that follows and be read as one word:
+
+<M4Example code={ex_joined} />
+
+## Comments
+
+From `#` to the end of the line nothing is expanded, but the text **is
+copied to the output**: it is a comment for the language m4 is writing, not
+for m4. Use `dnl` for notes that must not appear. `changecom` changes the
+comment delimiters, or turns comments off.

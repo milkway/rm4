@@ -1,0 +1,49 @@
+---
+layout: ../../layouts/MdxLayout.astro
+title: Installation
+description: "Build rm4 from source and run it."
+---
+import M4Example from '../../components/M4Example.astro';
+import Callout from '../../components/Callout.astro';
+
+
+# Installation
+
+rm4 is one program with no dependencies beyond the Rust standard library.
+It is not on crates.io yet, so for now it is built from its source.
+
+## Build
+
+```sh
+cargo build --release      # the binary is target/release/rm4
+cargo install --path .     # or put it in ~/.cargo/bin
+```
+
+Any Rust from 1.85 on will do. The command-line tool builds on Unix (Linux,
+macOS, the BSDs); the library has no platform code and builds anywhere,
+WebAssembly included.
+
+## Try it
+
+```sh
+echo 'define(`hi', `Hello, $1!')hi(`world')' | rm4
+# Hello, world!
+
+rm4 macros.m4 page.m4 > page.html     # files are read in order
+rm4 -D VERSION=1.2 template.m4        # define a macro on the command line
+```
+
+Without a file, or for the file `-`, rm4 reads standard input.
+
+## Use it as `m4`
+
+rm4 takes GNU m4's options and writes what GNU m4 writes, so a build that
+calls `m4` can call rm4 instead:
+
+```sh
+ln -s "$(command -v rm4)" ~/bin/m4
+make M4=rm4                      # or tell the build which m4 to run
+```
+
+What is and is not the same is listed in
+[GNU m4 compatibility](/docs/compatibility).

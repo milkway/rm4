@@ -1,0 +1,59 @@
+---
+layout: ../../layouts/MdxLayout.astro
+title: Conditionals & loops
+description: "ifelse, ifdef, recursion, and stacks of definitions."
+---
+import M4Example from '../../components/M4Example.astro';
+import Callout from '../../components/Callout.astro';
+import ex_ifelse from '../../assets/examples/ifelse.m4?raw';
+import ex_loop from '../../assets/examples/loop.m4?raw';
+import ex_foreach from '../../assets/examples/foreach.m4?raw';
+import ex_dumpdef from '../../assets/examples/dumpdef.m4?raw';
+
+
+# Conditionals & loops
+
+## `ifelse` and `ifdef`
+
+`ifelse(a, b, yes, no)` compares two **strings**. With more arguments it is a
+chain: compare, result, compare, result, …, and a last one for when nothing
+matched. For numbers, let `eval` do the comparing and test its answer.
+
+<M4Example code={ex_ifelse} />
+
+`ifdef(name, yes, no)` asks whether a macro exists.
+
+<Callout type="note">
+Both branches are quoted. An unquoted branch would be expanded while the
+arguments are collected, whichever way the test goes, and any side effect in
+it would happen.
+</Callout>
+
+## Loops are recursion
+
+m4 has no loop statement. A macro that calls itself with a changed argument
+is the loop, and `ifelse` is where it stops.
+
+<M4Example code={ex_loop} stacked />
+
+`pushdef` gives a name a new definition and keeps the old one underneath;
+`popdef` brings the old one back. That is how `i` can be a loop variable
+here without destroying a macro `i` that may already exist.
+
+The same shape walks a list of arguments, `shift` dropping one each round:
+
+<M4Example code={ex_foreach} stacked />
+
+## A stack under every name
+
+<M4Example code={ex_dumpdef} />
+
+`defn(name)` gives a definition back as quoted text, ready to be passed to
+another `define`: ``define(`new', defn(`old'))`` copies or renames a macro,
+builtins included.
+
+## Runaway recursion
+
+A macro that never stops calling itself is the usual way to hang m4. `-L n`
+limits how deep calls may nest, and rm4 stops by itself at 100 000 nested
+calls with a `stack overflow` error where GNU m4 would crash.

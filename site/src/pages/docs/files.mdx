@@ -1,0 +1,65 @@
+---
+layout: ../../layouts/MdxLayout.astro
+title: Files & diversions
+description: "include, diversions, m4wrap and running commands."
+---
+import M4Example from '../../components/M4Example.astro';
+import Callout from '../../components/Callout.astro';
+import ex_include from '../../assets/examples/include.m4?raw';
+import ex_divert from '../../assets/examples/divert.m4?raw';
+import ex_wrap from '../../assets/examples/wrap.m4?raw';
+import ex_colors_m4_inc from '../../assets/examples/colors.m4.inc?raw';
+
+
+# Files & diversions
+
+## Reading other files
+
+`include(file)` reads a file as if its text were there. `sinclude` does the
+same and says nothing when the file is missing. Files are looked for in the
+current directory, then in each `-I` directory, then in the directories of
+the `M4PATH` environment variable.
+
+<M4Example code={ex_include} files={{ 'colors.m4': ex_colors_m4_inc }} />
+
+## Diversions: writing out of order
+
+Output goes to **diversion** 0, which is the real output. `divert(n)` sends
+it to a numbered buffer instead; `undivert(n)` brings a buffer's text back
+at that point. Whatever is still in a buffer at the end of the input is
+written then, in numerical order.
+
+<M4Example code={ex_divert} />
+
+`divert(-1)` throws output away, which is the usual way to open a file of
+definitions: no need for `dnl` on every line.
+
+```m4
+divert(-1)
+define(`one', `1')
+define(`two', `2')
+divert(0)dnl
+```
+
+`divnum` expands to the number of the current diversion. `undivert` with a
+file name copies that file without expanding anything in it.
+
+## At the end of the input
+
+`m4wrap(text)` keeps text to be read when the input is over, when every
+macro has its final definition:
+
+<M4Example code={ex_wrap} />
+
+## Commands
+
+`syscmd(command)` runs a shell command, whose output goes straight to the
+output; `esyscmd` reads the command's output and expands to it. `sysval` is
+the exit status of the last one. `mkstemp(templateXXXXXX)` creates a
+temporary file and expands to its name.
+
+<Callout type="warn">
+These reach the machine m4 runs on. A program that expands input it did not
+write should use the [library](/docs/library) with a host that has no shell
+and no files.
+</Callout>

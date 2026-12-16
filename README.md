@@ -104,3 +104,15 @@ GNU project. rm4 shares no code with it.
 ## Licence
 
 BSD-2-Clause — see [LICENSE](LICENSE).
+
+## Documentation site
+
+`site/` is the documentation (Astro, the stack of rpic.dev). Every example
+on it is expanded by the rm4 binary when the site is built, so a page cannot
+show output that rm4 does not produce.
+
+```sh
+cargo build --release
+cd site && npm install && npm run build      # RM4_BIN=… picks another binary
+npx astro preview
+```

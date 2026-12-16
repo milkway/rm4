@@ -1,0 +1,95 @@
+---
+layout: ../../layouts/MdxLayout.astro
+title: Builtins
+description: "Every macro rm4 defines at start."
+---
+import M4Example from '../../components/M4Example.astro';
+import Callout from '../../components/Callout.astro';
+
+
+# Builtins
+
+Every one of these is GNU m4's, with the same arguments and the same
+result. With `-P` each name carries the prefix `m4_`.
+
+## Definitions
+
+| Macro | Expands to / does |
+|---|---|
+| `define(name, text)` | defines `name` |
+| `undefine(name, …)` | removes definitions |
+| `pushdef(name, text)` | defines `name`, keeping the old definition underneath |
+| `popdef(name, …)` | removes the newest definition |
+| `defn(name, …)` | the quoted definition |
+| `indir(name, args…)` | calls `name`, which may be any string |
+| `builtin(name, args…)` | calls the builtin, even if `name` was redefined |
+| `ifdef(name, yes, no)` | `yes` when `name` is defined |
+
+## Control
+
+| Macro | Expands to / does |
+|---|---|
+| `ifelse(a, b, yes, no)` | compares strings; chains with more arguments |
+| `shift(args…)` | the arguments without the first |
+| `dnl` | discards the rest of the line |
+| `m4wrap(text)` | keeps `text` for the end of the input |
+| `m4exit(status)` | stops at once |
+
+## Syntax
+
+| Macro | Expands to / does |
+|---|---|
+| `changequote(open, close)` | sets the quote delimiters |
+| `changecom(open, close)` | sets the comment delimiters |
+
+## Text
+
+| Macro | Expands to / does |
+|---|---|
+| `len(text)` | the length in bytes |
+| `index(text, part)` | where `part` starts, or -1 |
+| `substr(text, from, length)` | a piece of `text` |
+| `translit(text, from, to)` | characters replaced one for one |
+| `regexp(text, regex, replacement)` | the position of the match, or the replacement |
+| `patsubst(text, regex, replacement)` | `text` with every match replaced |
+| `format(template, args…)` | `printf` |
+
+## Numbers
+
+| Macro | Expands to / does |
+|---|---|
+| `eval(expression, radix, width)` | 32-bit integer arithmetic |
+| `incr(n)`, `decr(n)` | `n` plus one, minus one |
+
+## Files and output
+
+| Macro | Expands to / does |
+|---|---|
+| `include(file)`, `sinclude(file)` | the file, read as input |
+| `divert(n)` | sends output to diversion `n` |
+| `undivert(n, …)` | brings diversions, or files, back |
+| `divnum` | the current diversion |
+| `errprint(text)` | writes to standard error |
+| `__file__`, `__line__`, `__program__` | where m4 is reading, and its name |
+
+## The system
+
+| Macro | Expands to / does |
+|---|---|
+| `syscmd(command)` | runs a command |
+| `esyscmd(command)` | the output of a command |
+| `sysval` | the last exit status |
+| `mkstemp(template)`, `maketemp(template)` | the name of a new temporary file |
+| `__gnu__`, `__unix__` | defined, expanding to nothing, to test with `ifdef` |
+
+## Debugging
+
+| Macro | Expands to / does |
+|---|---|
+| `traceon(name, …)`, `traceoff(name, …)` | turns tracing on and off |
+| `debugmode(flags)` | what traces show |
+| `dumpdef(name, …)` | prints definitions to standard error |
+| `debugfile(file)` | accepted; traces stay on standard error |
+
+GNU m4's optional `changeword` is not there (GNU m4 itself is rarely built
+with it).

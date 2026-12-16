@@ -1,0 +1,8 @@
+eval(7 * 6)
+eval(2 ** 10)
+eval(255, 16)
+eval(5, 2, 8)
+eval(0x1f + 0b101)
+eval(10 / 3) eval(10 % 3) eval(-7 / 2)
+eval(3 > 2 && 2 > 1)
+format(`%5.2f|%-6s|%04d', 3.14159, `ab', 42)

@@ -1,0 +1,32 @@
+---
+// m4 source beside the text rm4 makes of it, expanded at build time by the
+// real binary. `stderr` shows the diagnostics under the output.
+import { Code } from 'astro:components';
+import { expand } from '../lib/rm4';
+import grammar from '../../../tools/highlight/m4.tmLanguage.json';
+import forestLight from '../../../tools/highlight/themes/rm4-forest-light.json';
+import forestDark from '../../../tools/highlight/themes/rm4-forest-dark.json';
+
+interface Props {
+  code: string;
+  args?: string[];
+  files?: Record<string, string>;
+  status?: number;
+  /** stack source over output instead of side by side */
+  stacked?: boolean;
+}
+const { code, args, files, status, stacked = false } = Astro.props;
+const source = code.replace(/^\n/, '');
+const r = expand(source.endsWith('\n') ? source : source + '\n', { args, files, status });
+const command = args?.length ? `rm4 ${args.join(' ')} example.m4` : null;
+---
+
+<div class={`not-prose my-5 grid gap-3 items-stretch ${stacked ? '' : 'md:grid-cols-2'}`}>
+  <div class="min-w-0 [&_pre]:h-full [&_pre]:m-0">
+    <Code code={source.trimEnd()} lang={grammar as any} themes={{ light: forestLight as any, dark: forestDark as any }} />
+  </div>
+  <div class="min-w-0 relative">
+    <span class="absolute right-2 top-1.5 text-[10px] uppercase tracking-wider text-slate-400 select-none">{command ?? 'output'}</span>
+    <pre class="m4-out">{r.stdout.replace(/\n$/, '')}{r.stderr && <span class="m4-err">{(r.stdout ? '\n' : '') + r.stderr.replace(/\n$/, '')}</span>}</pre>
+  </div>
+</div>

@@ -1,0 +1,72 @@
+---
+layout: ../../layouts/MdxLayout.astro
+title: GNU m4 compatibility
+description: "How rm4 is compared with GNU m4, and where they differ."
+---
+import M4Example from '../../components/M4Example.astro';
+import Callout from '../../components/Callout.astro';
+
+
+# GNU m4 compatibility
+
+rm4 aims to write what GNU m4 1.4.21 writes: the same output, the same
+diagnostics, the same exit status.
+
+## How it is checked
+
+GNU m4 is the reference. For each of 137 test cases the repository holds the
+output, the diagnostics and the exit status that GNU m4 produced, and rm4
+must reproduce all three exactly. On top of that come the 375 runs of
+[Circuit_macros](/docs/circuit-macros).
+
+```sh
+cargo test                                         # the 137 cases
+tools/gen-expected.sh /path/to/gnu/m4              # regenerate what is expected
+```
+
+<Callout type="note">
+rm4 is a clean-room program. It was written from the documented behaviour of
+m4 and from what the GNU m4 program prints, never from GNU m4's source code,
+and its test cases are its own.
+</Callout>
+
+## What is covered
+
+- every builtin of GNU m4 1.4 except `changeword`;
+- GNU extensions: `$10` and beyond, `indir`, `builtin`, `regexp`, `patsubst`,
+  `format`, `esyscmd`, `mkstemp`, `m4wrap` in the order of calls,
+  multi-character quotes and comments, and `-G` to turn them off;
+- the wording of warnings and errors, their order, and `-E`, `-Q`;
+- traces (`-d`, `-t`, `-l`, `traceon`, `debugmode`) and `dumpdef`;
+- `-s` sync lines, `-P` prefixes, `-I` and `M4PATH`.
+
+## Known differences
+
+**Not implemented.** Frozen files (`-F`, `-R`), `--debugfile`, and
+`changeword`.
+
+**Characters.** GNU m4 matches regular expressions in the encoding of the
+locale. rm4 has no locale: it does what GNU m4 does in a UTF-8 locale (`.`
+matches `é` whole), and treats every character outside ASCII as a letter for
+`\w` and `\b`.
+
+**Groups in a tie.** When a text can be matched in two ways of the same
+length, `\1` may hold a different piece in rare cases. The match itself is
+the same: leftmost, then longest.
+
+**Searches that cannot finish.** An expression with back-references that
+would need more than 20 million steps is given up with an error. GNU m4 may
+answer, or may take very long.
+
+**Limits.** So that no input can exhaust the machine: groups nest 200 deep
+in a regular expression, parentheses 500 deep in `eval`, and `eval` pads a
+number to at most 64 MiB.
+
+**Runaway recursion.** GNU m4 crashes with `stack overflow` when recursion
+uses up the C stack. rm4 stops with the same message at 100 000 nested
+calls, and keeps what it had already written.
+
+**The program's name.** Diagnostics start with the name rm4 was called by.
+Call it `m4` (a link will do) and the messages match GNU m4's to the letter.
+
+**Platforms.** The command-line program builds on Unix only, for now.

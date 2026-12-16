@@ -1,0 +1,121 @@
+---
+// Landing: headline, install line, and rm4's calling card — m4 source next
+// to the text rm4 itself made of it at build time.
+import DocsLayout from '../layouts/DocsLayout.astro';
+import M4Example from '../components/M4Example.astro';
+import { version } from '../lib/rm4';
+import hero from '../assets/hero.m4?raw';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const v = version();
+// measured with tools/bench-circuit-macros.py; see docs/performance
+const bench = [
+  { name: 'GNU m4 1.4.21', ms: 2051 },
+  { name: `rm4 ${v}`, ms: 1365 },
+];
+const max = Math.max(...bench.map((b) => b.ms));
+---
+
+<DocsLayout title="rm4 — the m4 macro processor in Rust">
+  <div class="max-w-3xl">
+    <p class="text-sm font-semibold text-emerald-800 dark:text-emerald-300 mb-3">v{v} — first cut: the whole language, every builtin of GNU m4 1.4</p>
+    <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-4">
+      Write the macro once.<br />rm4 expands it anywhere.
+    </h1>
+    <p class="text-lg text-slate-600 dark:text-slate-300 leading-8 mb-6">
+      rm4 is the <b>m4</b> macro processor written in Rust: a command-line tool that takes the
+      place of GNU m4, and a library with no dependencies that other programs can link.
+      Files, shell commands and the standard streams all go through one trait, so the host
+      decides what a macro may touch — which is what lets m4 run inside a browser.
+      GNU m4 1.4.21 is the oracle: output, diagnostics and exit status are compared byte for byte.
+    </p>
+    <div class="flex flex-wrap items-center gap-3 mb-12">
+      <a href={`${base}/docs/installation`}
+        class="rounded-lg bg-emerald-800 hover:bg-emerald-700 text-white font-semibold text-sm px-5 py-2.5 no-underline">Get started</a>
+      <code class="text-[13px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-3 py-2.5 rounded-lg">cargo build --release</code>
+    </div>
+  </div>
+
+  <div class="mb-16"><M4Example code={hero} /></div>
+
+  <div class="grid sm:grid-cols-2 gap-5 max-w-4xl">
+    {[
+      {
+        t: 'GNU m4 is the oracle',
+        d: 'Every test compares standard output, standard error and exit status with what GNU m4 1.4.21 produces. 374 of 375 runs over the circuit_macros examples are identical.',
+        icon: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+      },
+      {
+        t: 'A library first',
+        d: 'No dependencies, no global state. A Processor takes text and options and gives back text; the command-line tool is a thin layer over it.',
+        icon: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+      },
+      {
+        t: 'The host is in charge',
+        d: 'include, syscmd, esyscmd and mkstemp ask the Host trait. Give it a map of files and no shell, and untrusted macros can do nothing but produce text.',
+        icon: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+      },
+      {
+        t: 'As fast as the original',
+        d: 'On the 125 circuit_macros examples rm4 takes two thirds of GNU m4\'s time. A macro call allocates nothing in the usual case.',
+        icon: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
+      },
+    ].map(({ t, d, icon }) => (
+      <div class="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/30 p-6 transition-colors hover:border-emerald-300 dark:hover:border-emerald-800/70">
+        <div class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 transition-colors group-hover:bg-emerald-100 dark:group-hover:bg-emerald-900/50">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <Fragment set:html={icon} />
+          </svg>
+        </div>
+        <h3 class="font-semibold text-slate-900 dark:text-white mb-1.5 mt-0">{t}</h3>
+        <p class="text-sm text-slate-600 dark:text-slate-400 leading-6 mb-0">{d}</p>
+      </div>
+    ))}
+  </div>
+
+  <div class="mt-16 max-w-4xl border-t border-slate-200 dark:border-slate-800 pt-8">
+    <h2 class="text-xl font-bold text-slate-900 dark:text-white mb-1 mt-0">Circuits, from m4 to picture</h2>
+    <p class="text-sm text-slate-600 dark:text-slate-400 leading-6 mb-5">
+      m4 is what turns Dwight Aplevich's <b>circuit_macros</b> into pic. With rm4 in front of{' '}
+      <a class="underline decoration-slate-300 dark:decoration-slate-600 hover:text-emerald-700 dark:hover:text-emerald-300" href="https://rpic.dev">rpic</a>,
+      the whole path from macro source to SVG is two Rust programs.
+    </p>
+    <pre class="m4-out !h-auto mb-4">rm4 -I $CIRCUIT_MACROS svg.m4 amplifier.m4 | rpic --svg -o amplifier.svg</pre>
+    <p class="text-sm text-slate-600 dark:text-slate-400 leading-6 mb-0">
+      More on the{' '}
+      <a class="underline decoration-slate-300 dark:decoration-slate-600 hover:text-emerald-700 dark:hover:text-emerald-300" href={`${base}/docs/circuit-macros`}>circuit_macros page</a>.
+    </p>
+  </div>
+
+  <div class="mt-16 max-w-4xl border-t border-slate-200 dark:border-slate-800 pt-8">
+    <h2 class="text-xl font-bold text-slate-900 dark:text-white mb-1 mt-0">Time on 125 real files</h2>
+    <p class="text-sm text-slate-600 dark:text-slate-400 leading-6 mb-5">
+      Every example that ships with circuit_macros 10.8, expanded for pgf output. Total of the
+      best of five runs per file, in milliseconds; shorter is better.
+    </p>
+    <div class="space-y-3">
+      {bench.map((b, i) => (
+        <div class="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-3 text-sm">
+          <span class="text-slate-700 dark:text-slate-300">{b.name}</span>
+          <div class="flex items-center gap-2">
+            <div class={`h-5 rounded ${i === 1 ? 'bg-emerald-700' : 'bg-slate-400 dark:bg-slate-600'}`} style={`width:${(b.ms / max) * 85}%`} />
+            <span class="tabular-nums text-slate-600 dark:text-slate-400">{b.ms.toLocaleString('en-US')}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+    <p class="text-sm text-slate-600 dark:text-slate-400 leading-6 mt-4 mb-0">
+      Method and caveats on the{' '}
+      <a class="underline decoration-slate-300 dark:decoration-slate-600 hover:text-emerald-700 dark:hover:text-emerald-300" href={`${base}/docs/performance`}>performance page</a>.
+    </p>
+  </div>
+
+  <div class="mt-16 max-w-4xl border-t border-slate-200 dark:border-slate-800 pt-6">
+    <h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Credits</h2>
+    <p class="text-sm text-slate-600 dark:text-slate-400 leading-6 mb-0">
+      m4 was designed by Brian W. Kernighan and Dennis M. Ritchie. GNU m4, whose behaviour rm4
+      follows, was written by René Seindal and is maintained by the GNU project; rm4 shares no
+      code with it. circuit_macros and dpic are Dwight Aplevich's. rm4 is BSD-2-Clause.
+    </p>
+  </div>
+</DocsLayout>

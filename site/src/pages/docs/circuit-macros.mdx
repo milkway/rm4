@@ -1,0 +1,59 @@
+---
+layout: ../../layouts/MdxLayout.astro
+title: circuit_macros & rpic
+description: "Expanding Circuit_macros sources with rm4, for rpic or dpic."
+---
+import M4Example from '../../components/M4Example.astro';
+import Callout from '../../components/Callout.astro';
+
+
+# circuit_macros & rpic
+
+[Circuit_macros](https://ece.uwaterloo.ca/~aplevich/Circuit_macros/), by
+Dwight Aplevich, is a library of m4 macros that turn a short description of
+a circuit into the *pic* language. A pic processor then draws it. The
+library was the reason rm4 was written, and it is its main test.
+
+```
+circuit.m4 ──▶ m4 ──▶ pic ──▶ dpic / rpic ──▶ SVG, PDF, TikZ, …
+```
+
+## Running it
+
+Circuit_macros comes with TeX Live and from CTAN. With its directory in the
+include path, name the configuration file for the output you want and then
+your source:
+
+```sh
+CM=/usr/local/texlive/2025/texmf-dist/doc/latex/circuit-macros
+
+rm4 -I "$CM" svg.m4 circuit.m4 | rpic > circuit.svg     # with rpic
+rm4 -I "$CM" pgf.m4 circuit.m4 | dpic -g > circuit.tex  # with dpic, for TikZ
+```
+
+## How close it is
+
+Every example that ships with Circuit_macros 10.8 was expanded with GNU m4
+1.4.21 and with rm4, in three configurations (`pgf.m4`, `svg.m4`,
+`pstricks.m4`): 375 runs. **374 are identical, byte for byte**, exit status
+included. The one that differs is a file that recurses until m4 gives up,
+in both programs; they give up at different depths.
+
+The check is a script in the repository:
+
+```sh
+tools/compare-circuit-macros.sh "$CM" /path/to/gnu/m4 target/release/rm4
+```
+
+## Why a new m4
+
+[rpic](https://rpic.dev) draws pic in the browser, and in Python, R and
+JavaScript, from one WebAssembly or native library. Circuit_macros needs m4
+in front of it, and there was no m4 that could go along: GNU m4 is a C
+program under the GPL that expects a file system and a shell. rm4 is a
+library with neither, under the BSD 2-Clause licence that rpic uses.
+
+<Callout type="note">
+Circuit_macros itself is distributed under the LaTeX Project Public
+License. rm4 only reads it; no file of it is part of rm4.
+</Callout>

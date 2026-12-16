@@ -1,0 +1,57 @@
+---
+layout: ../../layouts/MdxLayout.astro
+title: Text & numbers
+description: "String builtins, regular expressions, integer arithmetic and format."
+---
+import M4Example from '../../components/M4Example.astro';
+import Callout from '../../components/Callout.astro';
+import ex_strings from '../../assets/examples/strings.m4?raw';
+import ex_regex from '../../assets/examples/regex.m4?raw';
+import ex_eval from '../../assets/examples/eval.m4?raw';
+
+
+# Text & numbers
+
+## Strings
+
+<M4Example code={ex_strings} />
+
+Positions count from 0. `index` gives -1 when the text is not there.
+`translit` maps characters one for one, with ranges; characters without a
+partner in the third argument are deleted.
+
+## Regular expressions
+
+`regexp` finds, `patsubst` replaces every match.
+
+<M4Example code={ex_regex} />
+
+The syntax is GNU m4's, which is the one of GNU Emacs, not the one of
+`grep -E` or Perl:
+
+| Write | For |
+|---|---|
+| `\(` … `\)` | a group; `\|` between alternatives |
+| `*` `+` `?` | repetition (no backslash) |
+| `\{n,m\}` | counted repetition |
+| `[a-z]` `[^0-9]` | sets |
+| `^` `$` | start and end of a line |
+| `\w` `\W` | a word character, anything else |
+| `\<` `\>` `\b` `\B` | word edges |
+| `\1` … `\9` | what a group matched; `\&` is the whole match |
+
+A bare `(` or `|` is an ordinary character.
+
+## Numbers
+
+`eval` does integer arithmetic in 32 bits, with C's operators and `**` for
+powers. A second argument chooses the base of the result (2 to 36), a third
+its minimum width.
+
+<M4Example code={ex_eval} />
+
+Numbers may be written in base 8 (`017`), 16 (`0x1f`), 2 (`0b101`) or any
+base up to 36 (`0r36:zz`). Division rounds toward zero. `incr` and `decr`
+add and subtract one.
+
+`format` is C's `printf`, and the only place where m4 knows floating point.

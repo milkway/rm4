@@ -1,0 +1,57 @@
+---
+layout: ../../layouts/MdxLayout.astro
+title: Performance
+description: "How fast rm4 is next to GNU m4, how it was measured, and what made the difference."
+---
+import M4Example from '../../components/M4Example.astro';
+import Callout from '../../components/Callout.astro';
+
+
+# Performance
+
+The goal was modest: never be the slow part of a build that used GNU m4. On
+the work rm4 was written for, it is the faster of the two.
+
+## The measurement
+
+All 125 examples of Circuit_macros 10.8, expanded for PGF/TikZ. Each file is
+run five times with each program and the best time counts; the figure is the
+sum over the files. Apple M-series, macOS, GNU m4 1.4.21 from Homebrew.
+
+| | Total | Per file | Start-up |
+|---|---|---|---|
+| GNU m4 1.4.21 | 2.05 s | 16.4 ms | 3.0 ms |
+| rm4 | 1.37 s | 10.9 ms | 1.8 ms |
+
+rm4 takes two thirds of the time, and is at least as fast as GNU m4 in each
+of the 125 files. To repeat it:
+
+```sh
+python3 tools/bench-circuit-macros.py "$CM" /path/to/gnu/m4 target/release/rm4
+```
+
+## What it took
+
+The first version that passed every test was 2.2 times **slower** than GNU
+m4. Nothing in it was wrong; it did honest work one byte at a time. Four
+changes closed the gap and then some.
+
+1. **Read runs, not bytes.** Most of m4's input is plain text between
+   macros. The scanner now finds the end of a run of ordinary bytes and
+   copies it at once, instead of asking for one byte, classifying it and
+   appending it.
+2. **One buffer per input, reused.** Each expansion is pushed back as input.
+   Those buffers come from a pool and return to it, so the steady state
+   allocates nothing.
+3. **A cheaper hash for names.** Macro names are short; a simple FNV hash
+   beats the default one, which is built to resist attacks that do not apply
+   to a table the input's author fills.
+4. **Words are moved, not copied,** from the scanner to the lookup and, when
+   they are not macros, to the output.
+
+## Where it is not faster
+
+Speed was measured on one kind of input. A file dominated by regular
+expressions, or by `index` over very long strings, exercises code that has
+been made safe but not tuned. If you have such a case, it is the one to
+send.
