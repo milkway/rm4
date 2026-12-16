@@ -68,6 +68,7 @@ function encode(source, o) {
   number('nesting_limit', o.nestingLimit);
   number('trace_length', o.traceLength);
   number('call_limit', o.callLimit);
+  number('stack_depth', o.stackDepth);
   for (const dir of o.include ?? []) push('O', 'include', dir);
   if (o.debug != null) push('O', 'debug', o.debug);
   push('O', 'program', o.program ?? 'm4');

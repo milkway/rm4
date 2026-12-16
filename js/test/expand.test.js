@@ -54,13 +54,17 @@ test('a loop is stopped by callLimit', () => {
 });
 
 test('runaway recursion is an error, and the next run works', () => {
-  let r;
-  try {
-    r = expand("define(`f', `f(f($1))')f(x)\n");
-  } catch (e) {
-    r = { status: -1, diagnostics: e.message };
+  // an m4 error, not an exception: the guard must fire before the
+  // JavaScript stack does
+  for (const src of ["define(`f', `f(f($1))')f(x)\n", "define(`h', `eval(1 + h)')h\n"]) {
+    const r = expand(src);
+    assert.equal(r.status, 1);
+    assert.match(r.diagnostics, /stack overflow/);
   }
-  assert.notEqual(r.status, 0);
+  // a chain 60 deep passes by default and fails under a guard of 40
+  const deep = "define(`d', `ifelse($1, 0, `ok', `len(d(decr($1)))')')d(60)\n";
+  assert.equal(expand(deep).status, 0);
+  assert.equal(expand(deep, { stackDepth: 40 }).status, 1);
   assert.equal(expand('ok\n').output, 'ok\n');
 });
 

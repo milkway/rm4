@@ -28,6 +28,12 @@ export interface ExpandOptions {
    * did not write.
    */
   callLimit?: number;
+  /**
+   * How deep macro calls may nest before the run fails with m4's
+   * "stack overflow" error (default 500). The calls use the JavaScript
+   * stack: raise it only where that stack is known to be large.
+   */
+  stackDepth?: number;
   /** `-d`: trace flags, e.g. `"aeq"` or `"V"`. */
   debug?: string;
   /** `-t`: macros to trace. */

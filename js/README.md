@@ -48,6 +48,7 @@ const r = expand("include(`colors.m4')The sky is sky.\n", {
 | `nestingLimit` | `-L` | |
 | `debug`, `trace`, `traceLength` | `-d`, `-t`, `-l` | |
 | `callLimit` | | how many macro calls a run may make |
+| `stackDepth` | | how deep macro calls may nest (default 500; a deeper run is an m4 error) |
 | `name`, `program` | | names used in diagnostics |
 
 `expand` is synchronous and returns `{ output, diagnostics, status, bytes }`.

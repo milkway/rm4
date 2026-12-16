@@ -105,9 +105,11 @@ fn session(request: &[u8], host: &mut MemoryHost) -> Result<i32, String> {
         data: request,
         at: 0,
     };
-    // the module is linked with an 8 MiB stack (.cargo/config.toml)
+    // The module is linked with an 8 MiB stack (.cargo/config.toml), but
+    // the calls themselves live on the host's stack: V8 gives up near
+    // 3 000 nested macro calls, so the guard stays well below.
     let mut options = Options {
-        stack_depth: 5_000,
+        stack_depth: 500,
         ..Options::default()
     };
     let mut steps = Vec::new();

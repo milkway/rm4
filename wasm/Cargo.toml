@@ -4,7 +4,7 @@
 [package]
 name = "rm4-wasm"
 description = "rm4, the m4 macro processor, as a WebAssembly module"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 license = "BSD-2-Clause"
 publish = false
