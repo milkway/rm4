@@ -1,0 +1,15 @@
+m4:basics.m4:2: Warning: excess arguments to builtin `ifelse' ignored
+m4:basics.m4:2: Warning: excess arguments to builtin `ifelse' ignored
+m4:basics.m4:2: Warning: too few arguments to builtin `ifelse'
+m4:basics.m4:3: empty string treated as 0 in builtin `incr'
+m4:basics.m4:3: non-numeric argument to builtin `incr'
+m4:basics.m4:3: non-numeric argument to builtin `incr'
+m4:basics.m4:3: Warning: too few arguments to builtin `index'
+m4:basics.m4:10: Warning: \0 will disappear, use \& instead in replacements
+m4:basics.m4:13: Warning: sub-expression 9 not present
+m4:basics.m4:14: Warning: unrecognized specifier in `%q'
+m4:basics.m4:22: Warning: excess arguments to builtin `len' ignored
+m4:basics.m4:22: non-numeric argument to builtin `incr'
+err
+m4:basics.m4:27: undefined macro `nope'
+m4:basics.m4:27: undefined builtin `nope'

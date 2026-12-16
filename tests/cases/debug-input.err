@@ -1,0 +1,16 @@
+m4debug: input read from debug-input.m4
+m4debug:debug-input.m4:1: path search for `lib.m4' found `inc/lib.m4'
+m4debug:debug-input.m4:1: input read from inc/lib.m4
+m4debug:inc/lib.m4:3: input reverted to debug-input.m4, line 1
+m4:debug-input.m4:2: cannot open `nope.m4': No such file or directory
+m4:debug-input.m4:3: cannot undivert `nope': No such file or directory
+m4trace:debug-input.m4:4: -1- foo
+m4:debug-input.m4:5: undefined macro `nope'
+define:	<define>
+foo:	bar
+m4trace:debug-input.m4:6: -1- id 20: foo ...
+m4trace:debug-input.m4:6: -1- id 20: foo -> ???
+m4trace:debug-input.m4:6: -1- id 20: foo -> `bar'
+m4trace:debug-input.m4:6: -1- id 21: debugmode ...
+m4trace:debug-input.m4:6: -1- id 21: debugmode -> ???
+

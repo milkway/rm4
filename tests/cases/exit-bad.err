@@ -1,0 +1,2 @@
+m4:exit-bad.m4:1: cannot open `does-not-exist.m4': No such file or directory
+m4:exit-bad.m4:2: non-numeric argument to builtin `m4exit'

@@ -1,0 +1,18 @@
+#line 1 "synclines.m4"
+A B
+#line 4
+
+x
+#line 5
+y
+#line 5
+z
+last x
+#line 6
+y
+#line 6
+z
+#line 2 "inc/lib.m4"
+inc line inc/lib.m4 2
+#line 7 "synclines.m4"
+end

@@ -1,0 +1,37 @@
+m4:builtins.m4:1: divide by zero in eval: 0**0
+m4:builtins.m4:1: negative exponent in eval: 2**-1
+m4:builtins.m4:1: modulo by zero in eval: 5%0
+m4:builtins.m4:1: bad expression in eval: 1+
+m4:builtins.m4:1: bad expression in eval: +
+m4:builtins.m4:1: bad expression in eval: ()
+m4:builtins.m4:1: bad expression in eval (excess input): (1) 1
+m4:builtins.m4:1: bad expression in eval (bad input): a
+m4:builtins.m4:1: invalid operator in eval: 1++
+m4:builtins.m4:1: invalid operator in eval: 1+=2
+m4:builtins.m4:1: invalid number in eval: 09
+m4:builtins.m4:1: invalid number in eval: 0x
+m4:builtins.m4:1: invalid number in eval: 0b2
+m4:builtins.m4:1: invalid number in eval: 0r37:1
+m4:builtins.m4:1: invalid operator in eval: --1
+m4:builtins.m4:1: radix 37 in builtin `eval' out of range
+m4:builtins.m4:1: radix 0 in builtin `eval' out of range
+m4:builtins.m4:1: negative width to builtin `eval'
+m4:builtins.m4:1: non-numeric argument to builtin `eval'
+m4:builtins.m4:1: empty string treated as 0 in builtin `eval'
+m4:builtins.m4:2: bad expression in eval (excess input): 1?2:3
+m4:builtins.m4:3: non-numeric argument to builtin `substr'
+m4:builtins.m4:3: non-numeric argument to builtin `substr'
+m4:builtins.m4:3: Warning: too few arguments to builtin `substr'
+m4:builtins.m4:3: Warning: too few arguments to builtin `substr'
+m4:builtins.m4:3: empty string treated as 0 in builtin `substr'
+m4:builtins.m4:5: Warning: too few arguments to builtin `translit'
+m4:builtins.m4:6: non-numeric argument to builtin `incr'
+m4:builtins.m4:6: non-numeric argument to builtin `incr'
+m4:builtins.m4:6: leading whitespace ignored in builtin `incr'
+m4:builtins.m4:7: Warning: excess arguments to builtin `incr' ignored
+m4:builtins.m4:8: Warning: too few arguments to builtin `ifdef'
+m4:builtins.m4:8: Warning: excess arguments to builtin `ifdef' ignored
+m4:builtins.m4:9: Warning: cannot concatenate builtin `define'
+m4:builtins.m4:22: non-numeric argument to builtin `divert'
+m4:builtins.m4:22: empty string treated as 0 in builtin `divert'
+m4:builtins.m4:28: ERROR: end of file in string

@@ -1,0 +1,24 @@
+5:  3 [a,b,c] [a,b,c] $x $  0 [] [] $x $  1 [] [] $x $
+6: 1 2    ifelse
+7: 1  4  -2147483648 -6 3 2 -1 0 cdef cd   
+8: HELLO SVOOL ho x a+b 
+9: define len eval shift x 0
+10: a [[b]] [c] x `d' e
+11: <a b > <<1><2>> <<1>> <$1> <k>
+12: 2 1 x g(1)  []
+13: 4 -1 woo wo w 0 [aXb] -1 2 bc 0  y foo -1 0
+14: hell0 w0rld -a-b-c- -a--c- heo a[bb]c abc! a\b ac abc
+15:     1|2    |00003|ff|FF|10|A|str|3.14|1.234500e+03|0.0001|%|   ab|cd   |e|+7    5 0 a 
+16: zero 0
+two
+after2
+one
+five
+
+17: 0 1  trace-one.m4 22 m4
+18: quoted `nested' text # comment `not' len(x)
+3# c2
+19: 0 hi
+3 out
+0
+20: b,c   2 2 3  

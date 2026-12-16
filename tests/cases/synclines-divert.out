@@ -1,0 +1,14 @@
+#line 1 "synclines-divert.m4"
+a
+#line 3
+b 1
+
+
+c
+#line 8 "synclines-divert.m4"
+
+e
+#line 7 "synclines-divert.m4"
+d
+#line 10 "synclines-divert.m4"
+f

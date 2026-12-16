@@ -1,0 +1,9 @@
+inc line inc/lib.m4 2
+INC:x debug-input.m4 1
+after
+define(`from_inc',`INC:$1')dnl
+inc line __file__ __line__
+
+bar bar
+
+bar 

@@ -1,0 +1,25 @@
+[package]
+name = "rm4"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "An implementation of the m4 macro processor, compatible with GNU m4 1.4, as a library and a command-line tool"
+license = "BSD-2-Clause"
+repository = "https://github.com/milkway/rm4"
+readme = "README.md"
+keywords = ["m4", "macro", "preprocessor", "text"]
+categories = ["command-line-utilities", "text-processing"]
+
+[lib]
+name = "rm4"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rm4"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
