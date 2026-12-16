@@ -1,7 +1,7 @@
 ---
 layout: ../../layouts/MdxLayout.astro
 title: Installation
-description: "Build rm4 from source and run it."
+description: "Install rm4 from crates.io or build it from source."
 ---
 import M4Example from '../../components/M4Example.astro';
 import Callout from '../../components/Callout.astro';
@@ -10,13 +10,18 @@ import Callout from '../../components/Callout.astro';
 # Installation
 
 rm4 is one program with no dependencies beyond the Rust standard library.
-It is not on crates.io yet, so for now it is built from its source.
 
-## Build
+## Install
 
 ```sh
-cargo build --release      # the binary is target/release/rm4
-cargo install --path .     # or put it in ~/.cargo/bin
+cargo install rm4                # from crates.io
+```
+
+Or from the source:
+
+```sh
+git clone https://github.com/milkway/rm4 && cd rm4
+cargo build --release            # the binary is target/release/rm4
 ```
 
 Any Rust from 1.88 on will do. The command-line tool runs on Linux, macOS,

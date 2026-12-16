@@ -12,6 +12,14 @@ let out = rm4::expand_str("define(`hello', `Hello, $1!')hello(`world')\n").unwra
 assert_eq!(out, "Hello, world!\n");
 ```
 
+## Install
+
+```sh
+cargo install rm4
+```
+
+Documentation: https://milkway.github.io/rm4/
+
 ## Why
 
 m4 is what turns [circuit_macros](https://ece.uwaterloo.ca/~aplevich/Circuit_macros/)
