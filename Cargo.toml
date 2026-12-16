@@ -7,6 +7,12 @@ description = "An implementation of the m4 macro processor, compatible with GNU 
 license = "BSD-2-Clause"
 repository = "https://github.com/milkway/rm4"
 readme = "README.md"
+homepage = "https://milkway.github.io/rm4/"
+documentation = "https://docs.rs/rm4"
+include = [
+    "/src", "/examples", "/tests/smoke.rs",
+    "/README.md", "/LICENSE", "/Cargo.toml",
+]
 keywords = ["m4", "macro", "preprocessor", "text"]
 categories = ["command-line-utilities", "text-processing"]
 

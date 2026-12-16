@@ -71,8 +71,8 @@ Known differences:
   calls, and what it had already written to standard output is kept.
 - **Diagnostics** start with the program's name as it was called; GNU m4 on
   macOS shows only its last component.
-- The command-line tool builds on Unix only for now; the library has no
-  platform code.
+- On Windows `syscmd` and `esyscmd` run their command with `cmd /C`, not
+  with a Unix shell, and the comparison with GNU m4 is only run on Unix.
 
 ## Untrusted input
 

@@ -19,8 +19,8 @@ cargo build --release      # the binary is target/release/rm4
 cargo install --path .     # or put it in ~/.cargo/bin
 ```
 
-Any Rust from 1.85 on will do. The command-line tool builds on Unix (Linux,
-macOS, the BSDs); the library has no platform code and builds anywhere,
+Any Rust from 1.88 on will do. The command-line tool runs on Linux, macOS,
+the BSDs and Windows; the library has no platform code and builds anywhere,
 WebAssembly included.
 
 ## Try it
@@ -46,4 +46,4 @@ make M4=rm4                      # or tell the build which m4 to run
 ```
 
 What is and is not the same is listed in
-[GNU m4 compatibility](/docs/compatibility).
+[GNU m4 compatibility](../compatibility/).

@@ -17,7 +17,7 @@ diagnostics, the same exit status.
 GNU m4 is the reference. For each of 137 test cases the repository holds the
 output, the diagnostics and the exit status that GNU m4 produced, and rm4
 must reproduce all three exactly. On top of that come the 375 runs of
-[Circuit_macros](/docs/circuit-macros).
+[Circuit_macros](../circuit-macros/).
 
 ```sh
 cargo test                                         # the 137 cases
@@ -69,4 +69,5 @@ calls, and keeps what it had already written.
 **The program's name.** Diagnostics start with the name rm4 was called by.
 Call it `m4` (a link will do) and the messages match GNU m4's to the letter.
 
-**Platforms.** The command-line program builds on Unix only, for now.
+**Windows.** `syscmd` and `esyscmd` run their command with `cmd /C`, not
+with a Unix shell.

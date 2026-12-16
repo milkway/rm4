@@ -15,13 +15,10 @@ impl Host for System {
     }
 
     fn run_command(&mut self, command: &[u8], capture: bool) -> Option<(Vec<u8>, i32)> {
-        use std::os::unix::ffi::OsStrExt;
         // what was written so far comes before the command's own output
         let _ = self.out.flush();
-        let mut cmd = Command::new("/bin/sh");
-        cmd.arg("-c").arg(std::ffi::OsStr::from_bytes(command));
+        let mut cmd = shell(command);
         cmd.stdin(Stdio::inherit()).stderr(Stdio::inherit());
-        use std::os::unix::process::ExitStatusExt;
         // `syscmd` writes where m4 writes; only `esyscmd` is captured
         let (stdout, exit) = if capture {
             let output = cmd.stdout(Stdio::piped()).output().ok()?;
@@ -29,12 +26,7 @@ impl Host for System {
         } else {
             (Vec::new(), cmd.stdout(Stdio::inherit()).status().ok()?)
         };
-        let status = match exit.code() {
-            Some(code) => code,
-            // killed by a signal: GNU m4 reports the signal number << 8
-            None => exit.signal().unwrap_or(0) << 8,
-        };
-        Some((stdout, status))
+        Some((stdout, exit_code(exit)))
     }
 
     fn make_temp(&mut self, template: &[u8]) -> Result<Vec<u8>, String> {
@@ -61,13 +53,14 @@ impl Host for System {
                 name.push(CHARS[(state % CHARS.len() as u64) as usize]);
             }
             let path = String::from_utf8_lossy(&name).into_owned();
-            use std::os::unix::fs::OpenOptionsExt;
-            match std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .mode(0o600)
-                .open(&path)
+            let mut options = std::fs::OpenOptions::new();
+            options.write(true).create_new(true);
+            #[cfg(unix)]
             {
+                use std::os::unix::fs::OpenOptionsExt;
+                options.mode(0o600);
+            }
+            match options.open(&path) {
                 Ok(_) => return Ok(name),
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
                 Err(e) => return Err(os_message(&e)),
@@ -84,6 +77,38 @@ impl Host for System {
     fn stdout(&mut self, text: &[u8]) {
         let _ = self.out.write_all(text);
     }
+}
+
+/// The command interpreter with `command` to run: `/bin/sh -c` on Unix.
+#[cfg(unix)]
+fn shell(command: &[u8]) -> Command {
+    use std::os::unix::ffi::OsStrExt;
+    let mut cmd = Command::new("/bin/sh");
+    cmd.arg("-c").arg(std::ffi::OsStr::from_bytes(command));
+    cmd
+}
+
+/// The command interpreter with `command` to run: `cmd /C` on Windows.
+#[cfg(not(unix))]
+fn shell(command: &[u8]) -> Command {
+    let mut cmd = Command::new("cmd");
+    cmd.arg("/C").arg(String::from_utf8_lossy(command).as_ref());
+    cmd
+}
+
+#[cfg(unix)]
+fn exit_code(exit: std::process::ExitStatus) -> i32 {
+    use std::os::unix::process::ExitStatusExt;
+    match exit.code() {
+        Some(code) => code,
+        // killed by a signal: GNU m4 reports the signal number << 8
+        None => exit.signal().unwrap_or(0) << 8,
+    }
+}
+
+#[cfg(not(unix))]
+fn exit_code(exit: std::process::ExitStatus) -> i32 {
+    exit.code().unwrap_or(1)
 }
 
 /// The system's message for an I/O error, without Rust's "(os error N)".
