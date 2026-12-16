@@ -24,6 +24,21 @@ jobs:
       # on Unix this compares 137 cases with GNU m4, byte for byte
       - run: cargo test
       - run: cargo check --lib --target wasm32-unknown-unknown
+  js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: ./build.sh
+        working-directory: js
+      # includes the oracle cases that need no shell, through the module
+      - run: npm test
+        working-directory: js
   site:
     runs-on: ubuntu-latest
     steps:

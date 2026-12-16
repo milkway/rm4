@@ -30,6 +30,7 @@ export const nav: NavSection[] = [
     items: [
       { title: 'Command line', href: '/docs/cli' },
       { title: 'Rust library', href: '/docs/library' },
+      { title: 'JavaScript & WebAssembly', href: '/docs/javascript' },
       { title: 'circuit_macros & rpic', href: '/docs/circuit-macros' },
     ],
   },

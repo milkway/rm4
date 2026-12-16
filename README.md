@@ -116,3 +116,13 @@ cargo build --release
 cd site && npm install && npm run build      # RM4_BIN=… picks another binary
 npx astro preview
 ```
+
+## JavaScript and WebAssembly
+
+`wasm/` wraps the library in a WebAssembly module with no imports, and `js/`
+is the npm package around it (`@strategicprojects/rm4`): `expand(source,
+{ files, define, … })` in the browser and in Node. See `js/README.md`.
+
+```sh
+cd js && ./build.sh && npm test
+```

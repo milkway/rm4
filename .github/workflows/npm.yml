@@ -1,0 +1,28 @@
+name: npm
+# Publishes js/ as @strategicprojects/rm4 when a v* tag is pushed. Needs a
+# Trusted Publisher on the package (GitHub Actions, milkway/rm4, npm.yml);
+# the first version has to be published by hand, the package must exist.
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: ./build.sh && npm test
+        working-directory: js
+      - run: npm publish --access public --provenance
+        working-directory: js

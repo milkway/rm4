@@ -1,0 +1,39 @@
+{
+  "name": "@strategicprojects/rm4",
+  "version": "0.1.0",
+  "description": "The m4 macro processor, compatible with GNU m4 1.4, compiled to WebAssembly. Browser and Node, no dependencies, no file system and no shell.",
+  "type": "module",
+  "main": "./index.js",
+  "module": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./rm4.wasm": "./rm4.wasm"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "rm4.wasm",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "./build.sh",
+    "test": "node --test",
+    "prepack": "./build.sh"
+  },
+  "keywords": ["m4", "macro", "preprocessor", "wasm", "webassembly", "circuit_macros"],
+  "license": "BSD-2-Clause",
+  "homepage": "https://milkway.github.io/rm4/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/milkway/rm4.git",
+    "directory": "js"
+  },
+  "bugs": "https://github.com/milkway/rm4/issues",
+  "engines": { "node": ">=20" },
+  "sideEffects": false
+}

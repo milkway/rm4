@@ -1,0 +1,82 @@
+---
+layout: ../../layouts/MdxLayout.astro
+title: JavaScript & WebAssembly
+description: "rm4 in the browser and in Node, as a WebAssembly module with no imports."
+---
+import Callout from '../../components/Callout.astro';
+
+# JavaScript & WebAssembly
+
+The engine compiles to a WebAssembly module of about 270 KB, wrapped by a
+small JavaScript package for the browser and for Node.
+
+```sh
+npm install @strategicprojects/rm4
+```
+
+```js
+import { ready, expand } from '@strategicprojects/rm4';
+
+await ready();
+
+const r = expand("define(`hi', `Hello, $1!')hi(`world')\n");
+r.output;       // "Hello, world!\n"
+r.diagnostics;  // warnings, errors and traces
+r.status;       // 0
+```
+
+## A module with no imports
+
+The module asks its host for nothing: no file system, no clock, no way to
+start a program. `include` reads from the object you pass as `files`, and
+`syscmd` has nothing to run. Input you did not write can only produce text.
+
+```js
+const r = expand("include(`colors.m4')The sky is sky.\n", {
+  files: { 'lib/colors.m4': "define(`sky', `blue')dnl\n" },
+  include: ['lib'],            // -I
+  define: { VERSION: '1.2' },  // -D
+  callLimit: 1_000_000,
+});
+```
+
+<Callout type="warn">
+A macro can loop for ever, and `expand` is synchronous: a loop blocks its
+thread. Set `callLimit` for input you did not write, or call rm4 from a
+worker.
+</Callout>
+
+## Options
+
+| Option | m4 | |
+|---|---|---|
+| `files` | | what `include` can read, by name (strings or bytes) |
+| `inputs` | `FILE…` | files to process before the source |
+| `define`, `undefine` | `-D`, `-U` | |
+| `include` | `-I` | |
+| `prefixBuiltins` | `-P` | builtins are `m4_define`, … |
+| `traditional` | `-G` | no GNU extensions |
+| `synclines` | `-s` | `#line` lines |
+| `quiet`, `fatalWarnings` | `-Q`, `-E` | |
+| `nestingLimit` | `-L` | |
+| `debug`, `trace`, `traceLength` | `-d`, `-t`, `-l` | |
+| `callLimit` | | how many macro calls a run may make |
+| `name`, `program` | | names used in diagnostics |
+
+The result is `{ output, diagnostics, status, bytes }`. A run that fails does
+not throw: the status says so, and the output up to that point is there.
+`bytes` is the output before decoding, for input that is not UTF-8.
+
+## Loading the module
+
+`ready()` fetches `rm4.wasm` from beside the package's `index.js`, which is
+what bundlers and CDNs expect. When the file has to come from elsewhere,
+hand it over: `ready(source)` takes a URL, a `Response`, bytes or a compiled
+`WebAssembly.Module`. `expandAsync(source, options)` loads and expands in
+one call.
+
+## The same engine
+
+The module is the Rust library and nothing else: the cases that compare the
+native program with GNU m4 run through the module as well, wherever they
+need no shell.
