@@ -14,13 +14,13 @@ pub(crate) enum Frame {
     /// It carries the place of the call that produced it: that is where
     /// its diagnostics and `__line__` point.
     Text {
-        data: Rc<[u8]>,
+        data: Vec<u8>,
         pos: usize,
         at: Location,
     },
     /// A file (or standard input, or a named string).
     File {
-        data: Rc<[u8]>,
+        data: Vec<u8>,
         pos: usize,
         name: Rc<str>,
         line: u32,
@@ -49,13 +49,18 @@ pub(crate) struct Input {
     /// Files that ended: where each ended, and where reading went on
     /// (`None` after the last one). For the `i` debug flag.
     pub(crate) reverted: Vec<(Location, Option<Location>)>,
+    /// Buffers of text that has been read, kept to be filled again: an
+    /// expansion allocates nothing in the usual case.
+    spare: Vec<Vec<u8>>,
 }
 
 impl Input {
     pub(crate) fn push_text(&mut self, text: Vec<u8>, at: Location) {
-        if !text.is_empty() {
+        if text.is_empty() {
+            self.recycle(text);
+        } else {
             self.stack.push(Frame::Text {
-                data: text.into(),
+                data: text,
                 pos: 0,
                 at,
             });
@@ -65,7 +70,7 @@ impl Input {
     pub(crate) fn push_file(&mut self, name: &str, data: Vec<u8>) {
         self.file_changed = true;
         self.stack.push(Frame::File {
-            data: data.into(),
+            data,
             pos: 0,
             name: name.into(),
             line: 1,
@@ -76,7 +81,51 @@ impl Input {
         self.stack.push(Frame::Builtin(id));
     }
 
+    /// An empty buffer, with room from an earlier use when there is one.
+    #[inline]
+    pub(crate) fn buffer(&mut self) -> Vec<u8> {
+        self.spare.pop().unwrap_or_default()
+    }
+
+    /// Hand a buffer back for `buffer` to give out again.
+    #[inline]
+    pub(crate) fn recycle(&mut self, mut buf: Vec<u8>) {
+        if self.spare.len() < 256 && buf.capacity() != 0 && buf.capacity() <= 1 << 16 {
+            buf.clear();
+            self.spare.push(buf);
+        }
+    }
+
+    /// What is left of the source on top; empty at a builtin token and at
+    /// the end of the input.
+    #[inline]
+    pub(crate) fn rest(&mut self) -> &[u8] {
+        self.settle();
+        match self.stack.last() {
+            Some(Frame::Text { data, pos, .. }) => &data[*pos..],
+            Some(Frame::File { data, pos, .. }) => &data[*pos..],
+            _ => &[],
+        }
+    }
+
+    /// Consume `n` bytes of the source on top; `n` is at most the length
+    /// `rest` has just returned.
+    #[inline]
+    pub(crate) fn advance(&mut self, n: usize) {
+        match self.stack.last_mut() {
+            Some(Frame::Text { pos, .. }) => *pos += n,
+            Some(Frame::File {
+                data, pos, line, ..
+            }) => {
+                *line += data[*pos..*pos + n].iter().filter(|&&b| b == b'\n').count() as u32;
+                *pos += n;
+            }
+            _ => {}
+        }
+    }
+
     /// Drop exhausted sources from the top.
+    #[inline]
     fn settle(&mut self) {
         while let Some(top) = self.stack.last() {
             let done = match top {
@@ -87,7 +136,10 @@ impl Input {
             if !done {
                 break;
             }
-            if let Some(Frame::File { name, line, .. }) = self.stack.pop() {
+            let popped = self.stack.pop();
+            if let Some(Frame::Text { data, .. }) = popped {
+                self.recycle(data);
+            } else if let Some(Frame::File { name, line, .. }) = popped {
                 self.last_file = Some((name.clone(), line));
                 self.file_changed = true;
                 let parent = self.stack.iter().rev().find_map(|f| match f {
@@ -99,6 +151,7 @@ impl Input {
         }
     }
 
+    #[inline]
     pub(crate) fn peek(&mut self) -> Peek {
         self.settle();
         match self.stack.last() {
@@ -110,6 +163,7 @@ impl Input {
     }
 
     /// Consume one byte. Only after `peek` returned `Byte`.
+    #[inline]
     pub(crate) fn bump(&mut self) -> u8 {
         match self.stack.last_mut() {
             Some(Frame::Text { data, pos, .. }) => {
@@ -150,6 +204,15 @@ impl Input {
     /// Looks across sources; a builtin token ends the lookahead.
     pub(crate) fn looking_at(&mut self, s: &[u8]) -> bool {
         self.settle();
+        // nearly always the answer is in the source on top
+        if let Some(Frame::Text { data, pos, .. } | Frame::File { data, pos, .. }) =
+            self.stack.last()
+        {
+            let rest = &data[*pos..];
+            if rest.len() >= s.len() {
+                return rest[..s.len()] == *s;
+            }
+        }
         let mut need = s;
         for frame in self.stack.iter().rev() {
             let rest: &[u8] = match frame {
@@ -170,11 +233,14 @@ impl Input {
     }
 
     /// Consume `n` bytes that `looking_at` has just matched.
-    pub(crate) fn skip(&mut self, n: usize) {
-        for _ in 0..n {
-            if let Peek::Byte(_) = self.peek() {
-                self.bump();
+    pub(crate) fn skip(&mut self, mut n: usize) {
+        while n > 0 {
+            let k = self.rest().len().min(n);
+            if k == 0 {
+                return;
             }
+            self.advance(k);
+            n -= k;
         }
     }
 

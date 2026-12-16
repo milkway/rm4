@@ -2,6 +2,7 @@
 //! expansion.
 
 use std::collections::{BTreeMap, HashMap};
+use std::hash::BuildHasherDefault;
 use std::rc::Rc;
 
 use crate::builtins;
@@ -44,11 +45,38 @@ impl Arg {
     }
 }
 
+/// FNV-1a: macro names are short, and every word of the input is looked
+/// up, so the hash is on the hot path.
+#[derive(Clone, Copy)]
+pub(crate) struct NameHasher(u64);
+
+impl Default for NameHasher {
+    fn default() -> Self {
+        NameHasher(0xcbf2_9ce4_8422_2325)
+    }
+}
+
+impl std::hash::Hasher for NameHasher {
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0 ^ b as u64).wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
 enum Token {
     Eof,
-    /// Text that is copied through: a quoted string (without its outer
-    /// quotes), a comment, or a single character.
-    Text(Vec<u8>),
+    /// Text that is copied through, appended to the caller's buffer: a
+    /// quoted string (without its outer quotes) or a comment.
+    Text,
+    /// One character that is neither a word nor a delimiter.
+    Byte(u8),
     Word(Vec<u8>),
     Open,
     Comma,
@@ -77,7 +105,7 @@ pub trait Host {
 pub(crate) struct Engine<'h> {
     pub(crate) host: &'h mut dyn Host,
     pub(crate) input: Input,
-    pub(crate) symbols: HashMap<Vec<u8>, Vec<Def>>,
+    pub(crate) symbols: HashMap<Vec<u8>, Vec<Def>, BuildHasherDefault<NameHasher>>,
     pub(crate) traced: std::collections::HashSet<Vec<u8>>,
     pub(crate) lquote: Vec<u8>,
     pub(crate) rquote: Vec<u8>,
@@ -111,6 +139,8 @@ pub(crate) struct Engine<'h> {
     token_at: crate::input::Location,
     /// A trace line that is not finished yet.
     pub(crate) trace_line: Vec<u8>,
+    /// Argument lists kept to be filled again.
+    arg_lists: Vec<Vec<Arg>>,
 }
 
 /// How deep calls may nest before the run is given up as runaway recursion.
@@ -134,7 +164,7 @@ impl<'h> Engine<'h> {
         Engine {
             host,
             input: Input::default(),
-            symbols: HashMap::new(),
+            symbols: HashMap::default(),
             traced: Default::default(),
             lquote: b"`".to_vec(),
             rquote: b"'".to_vec(),
@@ -160,6 +190,7 @@ impl<'h> Engine<'h> {
             call_at: None,
             token_at: ("".into(), 0),
             trace_line: Vec::new(),
+            arg_lists: Vec::new(),
         }
     }
 
@@ -418,24 +449,42 @@ impl<'h> Engine<'h> {
         }
     }
 
-    fn next_token(&mut self) -> Flow<Token> {
+    fn next_token(&mut self, text: &mut Vec<u8>) -> Flow<Token> {
         let peeked = self.input.peek();
-        self.input_events();
+        if !self.input.reverted.is_empty() {
+            self.input_events();
+        }
         let first = match peeked {
             Peek::Eof => return Ok(Token::Eof),
             Peek::Builtin => return Ok(Token::Builtin(self.input.take_builtin())),
             Peek::Byte(b) => b,
         };
-        self.token_at = self.input.location();
+        // where a word or a string starts is needed later; for the single
+        // characters that make most tokens, only by `-s`
+        if self.sync_lines
+            || is_word_start(first)
+            || self.lquote.first() == Some(&first)
+            || self.bcomm.first() == Some(&first)
+        {
+            self.token_at = self.input.location();
+        }
         // a comment is copied through, delimiters included
-        if !self.bcomm.is_empty() && self.input.looking_at(&self.bcomm.clone()) {
-            let mut text = self.bcomm.clone();
-            self.input.skip(text.len());
-            let ecomm = self.ecomm.clone();
+        if self.bcomm.first() == Some(&first) && self.input.looking_at(&self.bcomm) {
+            text.extend_from_slice(&self.bcomm);
+            self.input.skip(self.bcomm.len());
+            let stop = self.ecomm.first().copied();
             loop {
-                if self.input.looking_at(&ecomm) {
-                    self.input.skip(ecomm.len());
-                    text.extend_from_slice(&ecomm);
+                // up to where the comment may end, in one piece
+                let rest = self.input.rest();
+                let n = rest
+                    .iter()
+                    .position(|&b| Some(b) == stop)
+                    .unwrap_or(rest.len());
+                text.extend_from_slice(&rest[..n]);
+                self.input.advance(n);
+                if self.input.looking_at(&self.ecomm) {
+                    self.input.skip(self.ecomm.len());
+                    text.extend_from_slice(&self.ecomm);
                     break;
                 }
                 match self.input.peek() {
@@ -445,38 +494,53 @@ impl<'h> Engine<'h> {
                     Peek::Eof => break,
                 }
             }
-            return Ok(Token::Text(text));
+            return Ok(Token::Text);
         }
         if is_word_start(first) {
-            let mut word = vec![self.input.bump()];
-            while let Peek::Byte(b) = self.input.peek() {
-                if !is_word_byte(b) {
+            let mut word = self.input.buffer();
+            // a word runs on into the source beneath
+            loop {
+                let rest = self.input.rest();
+                let n = rest
+                    .iter()
+                    .position(|&b| !is_word_byte(b))
+                    .unwrap_or(rest.len());
+                word.extend_from_slice(&rest[..n]);
+                let whole = n == rest.len();
+                self.input.advance(n);
+                if !whole || n == 0 {
                     break;
                 }
-                word.push(self.input.bump());
             }
             return Ok(Token::Word(word));
         }
-        if !self.lquote.is_empty() && self.input.looking_at(&self.lquote.clone()) {
-            let (lq, rq) = (self.lquote.clone(), self.rquote.clone());
+        if self.lquote.first() == Some(&first) && self.input.looking_at(&self.lquote) {
             let started = self.token_at.clone();
-            self.input.skip(lq.len());
-            let mut text = Vec::new();
+            self.input.skip(self.lquote.len());
+            let (l0, r0) = (self.lquote[0], self.rquote.first().copied());
             let mut level = 1usize;
             loop {
+                // up to where a delimiter may start, in one piece
+                let rest = self.input.rest();
+                let n = rest
+                    .iter()
+                    .position(|&b| b == l0 || Some(b) == r0)
+                    .unwrap_or(rest.len());
+                text.extend_from_slice(&rest[..n]);
+                self.input.advance(n);
                 // the closing quote is looked for first: with identical
                 // delimiters a string cannot nest
-                if self.input.looking_at(&rq) {
-                    self.input.skip(rq.len());
+                if self.input.looking_at(&self.rquote) {
+                    self.input.skip(self.rquote.len());
                     level -= 1;
                     if level == 0 {
                         break;
                     }
-                    text.extend_from_slice(&rq);
-                } else if self.input.looking_at(&lq) {
-                    self.input.skip(lq.len());
+                    text.extend_from_slice(&self.rquote);
+                } else if self.input.looking_at(&self.lquote) {
+                    self.input.skip(self.lquote.len());
                     level += 1;
-                    text.extend_from_slice(&lq);
+                    text.extend_from_slice(&self.lquote);
                 } else {
                     match self.input.peek() {
                         Peek::Byte(_) => text.push(self.input.bump()),
@@ -488,14 +552,14 @@ impl<'h> Engine<'h> {
                     }
                 }
             }
-            return Ok(Token::Text(text));
+            return Ok(Token::Text);
         }
         self.input.bump();
         Ok(match first {
             b'(' => Token::Open,
             b',' => Token::Comma,
             b')' => Token::Close,
-            other => Token::Text(vec![other]),
+            other => Token::Byte(other),
         })
     }
 
@@ -503,29 +567,35 @@ impl<'h> Engine<'h> {
 
     /// Read and expand everything on the input.
     pub(crate) fn expand_input(&mut self) -> Flow {
+        let mut text = Vec::new();
         loop {
-            match self.next_token()? {
+            match self.next_token(&mut text)? {
                 Token::Eof => return Ok(()),
-                Token::Text(t) => self.shipout(&t),
+                Token::Text => {
+                    self.shipout(&text);
+                    text.clear();
+                }
+                Token::Byte(b) => self.shipout(&[b]),
                 Token::Open => self.shipout(b"("),
                 Token::Comma => self.shipout(b","),
                 Token::Close => self.shipout(b")"),
                 Token::Builtin(_) => {}
                 Token::Word(w) => {
-                    if !self.expand_word(&w)? {
+                    if let Some(w) = self.expand_word(w)? {
                         self.shipout(&w);
+                        self.input.recycle(w);
                     }
                 }
             }
         }
     }
 
-    /// Expand `word` when it names a macro that is called here. Returns
-    /// `false` when the word is plain text.
-    fn expand_word(&mut self, word: &[u8]) -> Flow<bool> {
-        let def = match self.lookup(word) {
+    /// Expand `word` when it names a macro that is called here. Hands the
+    /// word back when it is plain text.
+    fn expand_word(&mut self, word: Vec<u8>) -> Flow<Option<Vec<u8>>> {
+        let def = match self.lookup(&word) {
             Some(d) => d.clone(),
-            None => return Ok(false),
+            None => return Ok(Some(word)),
         };
         // not the place the input is at now: looking ahead may have left the
         // text this word came from
@@ -535,7 +605,7 @@ impl<'h> Engine<'h> {
             && builtins::TABLE[id].needs_args
             && !has_args
         {
-            return Ok(false);
+            return Ok(Some(word));
         }
         self.depth += 1;
         if self.nesting_limit > 0 && self.depth > self.nesting_limit {
@@ -553,8 +623,10 @@ impl<'h> Engine<'h> {
             return Err(Stop::Exit(1));
         }
         let call_id = self.next_call_id();
-        let traced = self.traced.contains(word) || self.debug_level & crate::debug::TRACE_ALL != 0;
-        let mut args = vec![Arg::Text(word.to_vec())];
+        let traced = self.debug_level & crate::debug::TRACE_ALL != 0
+            || (!self.traced.is_empty() && self.traced.contains(&word));
+        let mut args = self.arg_lists.pop().unwrap_or_default();
+        args.push(Arg::Text(word));
         if traced {
             crate::debug::trace_before_args(self, call_id, &args, &started);
         }
@@ -577,8 +649,16 @@ impl<'h> Engine<'h> {
         if let Some(text) = expansion {
             self.input.push_text(text, started);
         }
+        for a in args.drain(..) {
+            if let Arg::Text(t) = a {
+                self.input.recycle(t);
+            }
+        }
+        if self.arg_lists.len() < 64 {
+            self.arg_lists.push(args);
+        }
         self.depth -= 1;
-        Ok(true)
+        Ok(None)
     }
 
     /// Collect one argument; returns whether another follows.
@@ -594,11 +674,11 @@ impl<'h> Engine<'h> {
             }
             self.input.bump();
         }
-        let mut text = Vec::new();
+        let mut text = self.input.buffer();
         let mut builtin = None;
         let mut level = 0usize;
         let more = loop {
-            match self.next_token()? {
+            match self.next_token(&mut text)? {
                 Token::Eof => {
                     self.call_at = Some(started.clone());
                     return self.fatal("end of file in argument list");
@@ -614,10 +694,12 @@ impl<'h> Engine<'h> {
                     level -= 1;
                     text.push(b')');
                 }
-                Token::Text(t) => text.extend_from_slice(&t),
+                Token::Text => {}
+                Token::Byte(b) => text.push(b),
                 Token::Word(w) => {
-                    if !self.expand_word(&w)? {
+                    if let Some(w) = self.expand_word(w)? {
                         text.extend_from_slice(&w);
+                        self.input.recycle(w);
                     }
                 }
                 Token::Builtin(id) => {
@@ -636,8 +718,9 @@ impl<'h> Engine<'h> {
     }
 
     /// The expansion of a user macro: `$1`…, `$#`, `$*`, `$@`, `$0`.
-    fn substitute(&self, body: &[u8], args: &[Arg]) -> Vec<u8> {
-        let mut out = Vec::with_capacity(body.len());
+    fn substitute(&mut self, body: &[u8], args: &[Arg]) -> Vec<u8> {
+        let mut out = self.input.buffer();
+        out.reserve(body.len());
         let mut i = 0;
         while i < body.len() {
             let b = body[i];

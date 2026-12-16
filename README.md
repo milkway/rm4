@@ -58,10 +58,15 @@ Known differences:
   sub-expressions `\1`… may be split differently from GNU regex in rare
   cases. The match itself is the same: leftmost, then longest.
 
-- rm4 takes about twice GNU m4's time on the circuit_macros examples
-  (4.7 s against 2.1 s for 125 files); nothing has been optimised yet.
 - The command-line tool builds on Unix only for now; the library has no
   platform code.
+
+## Speed
+
+On the 125 examples of circuit_macros 10.8 (pgf output, best of five runs
+each, Apple M-series): GNU m4 1.4.21 takes 2.09 s in all, rm4 1.38 s. rm4
+is the faster one in 124 of the 125 files and within 2 % in the other.
+`tools/bench-circuit-macros.py` repeats the measurement.
 
 ## Building and testing
 
