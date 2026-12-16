@@ -86,7 +86,7 @@ struct Parser<'a> {
 }
 
 /// How deep parentheses may nest; the parser recurses once per level.
-const MAX_NESTING: u32 = 500;
+const MAX_NESTING: u32 = 100;
 
 type R = Result<i32, EvalError>;
 

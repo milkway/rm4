@@ -105,7 +105,11 @@ fn session(request: &[u8], host: &mut MemoryHost) -> Result<i32, String> {
         data: request,
         at: 0,
     };
-    let mut options = Options::default();
+    // the module is linked with an 8 MiB stack (.cargo/config.toml)
+    let mut options = Options {
+        stack_depth: 5_000,
+        ..Options::default()
+    };
     let mut steps = Vec::new();
     while let Some(tag) = r.tag() {
         match tag {
@@ -128,6 +132,7 @@ fn session(request: &[u8], host: &mut MemoryHost) -> Result<i32, String> {
                     "sync_lines" => options.sync_lines = value == "1",
                     "fatal_warnings" => options.fatal_warnings = number()? as u8,
                     "nesting_limit" => options.nesting_limit = number()? as usize,
+                    "stack_depth" => options.stack_depth = number()? as usize,
                     "trace_length" => options.trace_length = number()? as usize,
                     "call_limit" => options.call_limit = number()?,
                     "include" => options.include_dirs.push(value),

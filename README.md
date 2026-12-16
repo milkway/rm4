@@ -72,11 +72,11 @@ Known differences:
   up with an error, where GNU m4 may answer. Without back-references the
   time is bounded by the expression's length times the text's.
 - **Limits GNU m4 does not have**, so that hostile input cannot bring the
-  host down: `\(` nests 200 deep, `eval`'s parentheses 500, a compiled
+  host down: `\(` nests 200 deep, `eval`'s parentheses 100, a compiled
   expression has at most 262 144 instructions, `eval` pads to at most 64 MiB.
 - **Runaway recursion.** GNU m4 dies with `stack overflow` when recursion
-  exhausts the C stack; rm4 stops with the same message at 100 000 nested
-  calls, and what it had already written to standard output is kept.
+  exhausts the C stack; rm4 stops with the same message when calls nest
+  100 000 deep (250 deep in the library, unless the host raises it), and what it had already written to standard output is kept.
 - **Diagnostics** start with the program's name as it was called; GNU m4 on
   macOS shows only its last component.
 - On Windows `syscmd` and `esyscmd` run their command with `cmd /C`, not

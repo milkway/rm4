@@ -40,6 +40,12 @@ pub struct Options {
     pub include_dirs: Vec<String>,
     /// `-L`: how deep macro calls may nest; 0 for no limit.
     pub nesting_limit: usize,
+    /// How deep macro calls may nest before the run stops with m4's
+    /// `stack overflow` error; 0 for the default, 250. Calls nest on the
+    /// native stack (about 400 bytes a level optimised, 3 KiB in a debug
+    /// build): raise this only on a thread whose stack has the room, as
+    /// the `rm4` command does.
+    pub stack_depth: usize,
     /// `-d`: trace flags (`aeq`, `V`, …).
     pub debug: Option<String>,
     /// `-l`: how many bytes of an argument or an expansion a trace shows;
@@ -67,6 +73,9 @@ impl<'h> Processor<'h> {
         engine.sync_lines = options.sync_lines;
         engine.include_dirs = options.include_dirs.clone();
         engine.nesting_limit = options.nesting_limit;
+        if options.stack_depth > 0 {
+            engine.stack_depth = options.stack_depth;
+        }
         if !options.program.is_empty() {
             engine.program = options.program.clone();
         }

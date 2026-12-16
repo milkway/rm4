@@ -120,6 +120,11 @@ fn os_message(e: &std::io::Error) -> String {
     }
 }
 
+/// The stack of the thread that runs m4, and how deep calls may nest on
+/// it: 10 KiB a level, several times what a level takes.
+const STACK: usize = 1 << 30;
+const STACK_DEPTH: usize = 100_000;
+
 const HELP: &str = "\
 Usage: rm4 [OPTION]... [FILE]...
 Expand the macros in each FILE, in order, and write the result to standard
@@ -164,6 +169,7 @@ fn main() {
     let program = args.next().unwrap_or_else(|| "rm4".into());
     let args: Vec<String> = args.collect();
     let mut options = Options {
+        stack_depth: STACK_DEPTH,
         program: program.clone(),
         ..Options::default()
     };
@@ -324,7 +330,7 @@ fn main() {
     };
     // macro calls nest on the native stack: give them room
     let status = std::thread::Builder::new()
-        .stack_size(1 << 30)
+        .stack_size(STACK)
         .spawn(run)
         .ok()
         .and_then(|h| h.join().ok())

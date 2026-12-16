@@ -131,6 +131,8 @@ pub(crate) struct Engine<'h> {
     pub(crate) at_line_start: bool,
     pub(crate) debug_level: u32,
     pub(crate) nesting_limit: usize,
+    /// How deep calls may nest before the run stops with `stack overflow`.
+    pub(crate) stack_depth: usize,
     depth: usize,
     calls: u64,
     /// Where the macro call being run started: its diagnostics point there.
@@ -153,8 +155,12 @@ pub(crate) struct Engine<'h> {
     pub(crate) call_limit: u64,
 }
 
-/// How deep calls may nest before the run is given up as runaway recursion.
-const MAX_DEPTH: usize = 100_000;
+/// How deep calls may nest, unless the host says otherwise, before the run
+/// is given up as runaway recursion. Calls nest on the native stack, about
+/// 400 bytes a level in an optimised build and 3 KiB in a debug one, so
+/// this fits the 1 MiB that a thread may have. (Circuit_macros nests less
+/// than 30 deep; GNU m4's own limit was 250 for years.)
+pub(crate) const DEFAULT_STACK_DEPTH: usize = 250;
 
 fn is_word_start(b: u8) -> bool {
     b.is_ascii_alphabetic() || b == b'_'
@@ -195,6 +201,7 @@ impl<'h> Engine<'h> {
             at_line_start: true,
             debug_level: 0,
             nesting_limit: 0,
+            stack_depth: DEFAULT_STACK_DEPTH,
             depth: 0,
             calls: 0,
             call_at: None,
@@ -660,7 +667,7 @@ impl<'h> Engine<'h> {
             ));
             return Err(Stop::Exit(1));
         }
-        if self.depth > MAX_DEPTH {
+        if self.depth > self.stack_depth {
             // GNU m4 runs out of C stack here
             let msg = format!("{}: stack overflow\n", self.program);
             self.host.stderr(msg.as_bytes());

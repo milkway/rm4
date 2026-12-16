@@ -1,6 +1,6 @@
 [package]
 name = "rm4"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.88"
 description = "An implementation of the m4 macro processor, compatible with GNU m4 1.4, as a library and a command-line tool"
@@ -10,7 +10,7 @@ readme = "README.md"
 homepage = "https://milkway.github.io/rm4/"
 documentation = "https://docs.rs/rm4"
 include = [
-    "/src", "/examples", "/tests/smoke.rs",
+    "/src", "/examples", "/tests/smoke.rs", "/tests/stack.rs",
     "/README.md", "/LICENSE", "/Cargo.toml",
 ]
 keywords = ["m4", "macro", "preprocessor", "text"]

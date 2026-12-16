@@ -78,7 +78,8 @@ keep a run bounded:
 | Setting | Bounds |
 |---|---|
 | `Options::call_limit` | the number of macro calls in a run |
-| `Options::nesting_limit` | how deep calls nest (100 000 when unset) |
+| `Options::nesting_limit` | how deep calls nest, as an error the input can see (`-L`) |
+| `Options::stack_depth` | how deep calls nest before `stack overflow`: 250 unless raised |
 | the host | what can be read, and whether anything can be run |
 
 The regular-expression matcher is bounded as well: nesting, compiled size

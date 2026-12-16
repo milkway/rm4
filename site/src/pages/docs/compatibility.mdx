@@ -59,7 +59,7 @@ would need more than 20 million steps is given up with an error. GNU m4 may
 answer, or may take very long.
 
 **Limits.** So that no input can exhaust the machine: groups nest 200 deep
-in a regular expression, parentheses 500 deep in `eval`, and `eval` pads a
+in a regular expression, parentheses 100 deep in `eval`, and `eval` pads a
 number to at most 64 MiB.
 
 **Runaway recursion.** GNU m4 crashes with `stack overflow` when recursion

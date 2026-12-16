@@ -1,6 +1,6 @@
 {
   "name": "@strategicprojects/rm4",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The m4 macro processor, compatible with GNU m4 1.4, compiled to WebAssembly. Browser and Node, no dependencies, no file system and no shell.",
   "type": "module",
   "main": "./index.js",
