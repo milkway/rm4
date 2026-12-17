@@ -1,0 +1,34 @@
+{
+  "title": "rm4: the m4 macro processor in Rust",
+  "description": "<p>rm4 is an implementation of the m4 macro processor in Rust, compatible with GNU m4 1.4. It is a command-line tool and a library with no dependencies, and it builds to WebAssembly (npm package <code>@strategicprojects/rm4</code>). GNU m4 1.4.21 is its oracle: the test suite compares the two byte for byte, including on the Circuit_macros distribution. Documentation: <a href=\"https://milkway.github.io/rm4\">milkway.github.io/rm4</a>.</p>",
+  "upload_type": "software",
+  "license": "bsd-2-clause",
+  "creators": [
+    {
+      "name": "Leite, André",
+      "affiliation": "Universidade Federal de Pernambuco",
+      "orcid": "0000-0002-4718-9766"
+    }
+  ],
+  "keywords": [
+    "m4",
+    "macro processor",
+    "GNU m4",
+    "Rust",
+    "WebAssembly",
+    "Circuit_macros",
+    "text processing"
+  ],
+  "related_identifiers": [
+    {
+      "relation": "isSupplementTo",
+      "identifier": "https://github.com/milkway/rm4",
+      "resource_type": "software"
+    },
+    {
+      "relation": "isDocumentedBy",
+      "identifier": "https://milkway.github.io/rm4",
+      "resource_type": "publication-softwaredocumentation"
+    }
+  ]
+}

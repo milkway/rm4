@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use rm4, please cite it using this metadata."
+title: "rm4: the m4 macro processor in Rust"
+type: software
+authors:
+  - family-names: Leite
+    given-names: "André"
+    affiliation: "Universidade Federal de Pernambuco"
+    orcid: "https://orcid.org/0000-0002-4718-9766"
+repository-code: "https://github.com/milkway/rm4"
+url: "https://milkway.github.io/rm4"
+license: BSD-2-Clause
+version: 0.1.1
+date-released: 2026-12-16
+keywords:
+  - m4
+  - macro processor
+  - GNU m4
+  - Rust
+  - WebAssembly
+abstract: >-
+  rm4 is an implementation of the m4 macro processor in Rust, compatible
+  with GNU m4 1.4: a command-line tool and a library with no dependencies,
+  also built to WebAssembly.
