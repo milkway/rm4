@@ -1,5 +1,10 @@
 # rm4
 
+[![crates.io](https://img.shields.io/crates/v/rm4.svg)](https://crates.io/crates/rm4)
+[![npm](https://img.shields.io/npm/v/@strategicprojects/rm4.svg)](https://www.npmjs.com/package/@strategicprojects/rm4)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25330547-blue.svg)](https://doi.org/10.5281/zenodo.25330547)
+[![licence](https://img.shields.io/badge/licence-BSD--2--Clause-green.svg)](LICENSE)
+
 An implementation of the **m4** macro processor in Rust, compatible with
 GNU m4 1.4 — as a command-line tool and as a library with no dependencies.
 
@@ -108,6 +113,14 @@ tools/gen-expected.sh      # regenerate them; needs GNU m4 1.4.21
 m4 was designed by Brian W. Kernighan and Dennis M. Ritchie. GNU m4, whose
 behaviour rm4 follows, was written by René Seindal and is maintained by the
 GNU project. rm4 shares no code with it.
+
+## How to cite
+
+If you use rm4 in academic work, please cite it via its
+[Zenodo record](https://doi.org/10.5281/zenodo.25330547). The concept DOI
+[10.5281/zenodo.25330547](https://doi.org/10.5281/zenodo.25330547) always
+resolves to the latest release; each version also has its own DOI.
+[`CITATION.cff`](CITATION.cff) carries the same metadata.
 
 ## Licence
 

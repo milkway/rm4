@@ -29,11 +29,16 @@ const max = Math.max(...bench.map((b) => b.ms));
       decides what a macro may touch — which is what lets m4 run inside a browser.
       GNU m4 1.4.21 is the oracle: output, diagnostics and exit status are compared byte for byte.
     </p>
-    <div class="flex flex-wrap items-center gap-3 mb-12">
+    <div class="flex flex-wrap items-center gap-3 mb-5">
       <a href={`${base}/docs/installation`}
         class="rounded-lg bg-emerald-800 hover:bg-emerald-700 text-white font-semibold text-sm px-5 py-2.5 no-underline">Get started</a>
       <code class="text-[13px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-3 py-2.5 rounded-lg">cargo install rm4</code>
     </div>
+    <p class="flex flex-wrap items-center gap-2 mb-12">
+      <a href="https://crates.io/crates/rm4" class="no-underline"><img src="https://img.shields.io/crates/v/rm4.svg" alt="crates.io version" height="20" /></a>
+      <a href="https://www.npmjs.com/package/@strategicprojects/rm4" class="no-underline"><img src="https://img.shields.io/npm/v/@strategicprojects/rm4.svg" alt="npm version" height="20" /></a>
+      <a href="https://doi.org/10.5281/zenodo.25330547" class="no-underline"><img src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25330547-blue.svg" alt="DOI 10.5281/zenodo.25330547" height="20" /></a>
+    </p>
   </div>
 
   <div class="mb-16"><M4Example code={hero} /></div>
