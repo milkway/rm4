@@ -116,6 +116,16 @@ const max = Math.max(...bench.map((b) => b.ms));
   </div>
 
   <div class="mt-16 max-w-4xl border-t border-slate-200 dark:border-slate-800 pt-6">
+    <h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Philosophy</h2>
+    <p class="text-sm text-slate-600 dark:text-slate-400 leading-6 mb-0">
+      rm4 is built the Unix way, as Brian Kernighan tells it in <em>UNIX: A History and a Memoir</em>:
+      macros in, text out, and nothing else; a filter on the command line and a library that leaves
+      every decision to its host; a language that is not ours to improve.{' '}
+      <a class="underline decoration-slate-300 dark:decoration-slate-600 hover:text-emerald-700 dark:hover:text-emerald-300" href={`${base}/docs/philosophy`}>Read more</a>.
+    </p>
+  </div>
+
+  <div class="mt-8 max-w-4xl border-t border-slate-200 dark:border-slate-800 pt-6">
     <h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Credits</h2>
     <p class="text-sm text-slate-600 dark:text-slate-400 leading-6 mb-0">
       m4 was designed by Brian W. Kernighan and Dennis M. Ritchie. GNU m4, whose behaviour rm4
