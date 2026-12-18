@@ -46,7 +46,10 @@ assert_eq!(status, 0);
 assert_eq!(host.stdout, b"AdaAda\n");
 ```
 
-`Options` has a field for each command-line option. `finish` flushes the
+`Options` holds the settings of a run: most command-line options have a
+field there, and it adds `call_limit` and `stack_depth`, which the command
+line does not have. Definitions and traces (`-D`, `-U`, `-t`) are methods of
+`Processor`. `finish` flushes the
 diversions, runs what `m4wrap` kept, and returns the exit status.
 
 ## The host
@@ -72,7 +75,7 @@ neither does the engine.
 
 ## Input you did not write
 
-m4 is a programming language, and a macro can loop for ever. Three settings
+m4 is a programming language, and a macro can loop for ever. Four settings
 keep a run bounded:
 
 | Setting | Bounds |

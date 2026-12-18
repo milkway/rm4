@@ -63,8 +63,10 @@ in a regular expression, parentheses 100 deep in `eval`, and `eval` pads a
 number to at most 64 MiB.
 
 **Runaway recursion.** GNU m4 crashes with `stack overflow` when recursion
-uses up the C stack. rm4 stops with the same message at 100 000 nested
-calls, and keeps what it had already written.
+uses up the C stack. rm4 stops with the same message when calls nest
+100 000 deep in the `rm4` command, and keeps what it had already written.
+The library stops at 250 unless the host raises `Options::stack_depth`, and
+the WebAssembly package at 500 (`stackDepth`).
 
 **The program's name.** Diagnostics start with the name rm4 was called by.
 Call it `m4` (a link will do) and the messages match GNU m4's to the letter.

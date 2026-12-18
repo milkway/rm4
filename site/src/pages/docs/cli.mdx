@@ -36,11 +36,14 @@ went wrong, 1 after an error (a file that cannot be read, an expression
 | `-t NAME` | trace this macro |
 | `-l NUMBER` | cut what a trace shows of each argument |
 
-Long forms (`--define`, `--include`, `--synclines`, `--prefix-builtins`,
-`--traditional`, `--fatal-warnings`, `--quiet`, `--nesting-limit`,
-`--debug`, `--trace`, `--arglength`) work too. GNU m4's options for table
-sizes are accepted and ignored. Frozen state files (`-F`, `-R`) are not
-implemented.
+Long forms (`--define`, `--undefine`, `--include`, `--synclines`,
+`--prefix-builtins`, `--traditional`, `--gnu`, `--fatal-warnings`,
+`--quiet` or `--silent`, `--nesting-limit`, `--debug`, `--trace`,
+`--arglength`) work too, and so do `--help` and `--version`. The
+directories in the `M4PATH` environment variable are searched after those
+given with `-I`. GNU m4's options for table sizes, `-i` and `-e` are
+accepted and ignored. Frozen state files (`-F`, `-R`) and `--debugfile` are
+not implemented.
 
 ## Definitions from outside
 
