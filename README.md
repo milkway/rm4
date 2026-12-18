@@ -108,6 +108,22 @@ cargo test                 # includes the comparison with GNU m4's results
 tools/gen-expected.sh      # regenerate them; needs GNU m4 1.4.21
 ```
 
+## Philosophy
+
+rm4 follows the Unix way of building software, as Brian Kernighan tells it
+in *UNIX: A History and a Memoir*:
+
+- **One thing.** Macros in, text out. rm4 does not know what the text is
+  for; the program that does comes after it in the pipeline.
+- **A filter, and a library that decides nothing.** Standard input to
+  standard output on the command line; as a library, the host says what a
+  macro may touch.
+- **An existing language is not ours to improve.** GNU m4 is the reference,
+  compared byte for byte; rm4 adds no builtin of its own.
+
+More in [PHILOSOPHY.md](PHILOSOPHY.md) and on the
+[site](https://milkway.github.io/rm4/docs/philosophy/).
+
 ## Credits
 
 m4 was designed by Brian W. Kernighan and Dennis M. Ritchie. GNU m4, whose

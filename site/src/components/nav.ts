@@ -40,6 +40,7 @@ export const nav: NavSection[] = [
       { title: 'Builtins', href: '/docs/builtins' },
       { title: 'GNU m4 compatibility', href: '/docs/compatibility' },
       { title: 'Performance', href: '/docs/performance' },
+      { title: 'Philosophy', href: '/docs/philosophy' },
     ],
   },
 ];
