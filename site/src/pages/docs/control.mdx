@@ -55,5 +55,7 @@ builtins included.
 ## Runaway recursion
 
 A macro that never stops calling itself is the usual way to hang m4. `-L n`
-limits how deep calls may nest, and rm4 stops by itself at 100 000 nested
-calls with a `stack overflow` error where GNU m4 would crash.
+limits how deep calls may nest, and the `rm4` command stops by itself at
+100 000 nested calls with a `stack overflow` error where GNU m4 would crash.
+The library stops at 250 and the WebAssembly package at 500, unless the host
+raises the limit.
