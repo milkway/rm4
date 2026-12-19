@@ -15,7 +15,14 @@ rm4 is one program with no dependencies beyond the Rust standard library.
 
 ```sh
 cargo install rm4                # from crates.io
+brew install milkway/tap/rm4     # Homebrew (macOS, Linux)
+sudo dpkg -i rm4_*_amd64.deb     # Debian / Ubuntu: the .deb of the latest release
 ```
+
+The [latest release](https://github.com/milkway/rm4/releases/latest) also has
+the command as a single file: Linux (static, x86_64), macOS (arm64, x86_64)
+and Windows (x86_64, `rm4.exe` in a `.zip`). The command is `rm4`, so it sits
+next to the system's `m4` without replacing it.
 
 Or from the source:
 

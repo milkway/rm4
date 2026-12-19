@@ -20,8 +20,20 @@ assert_eq!(out, "Hello, world!\n");
 ## Install
 
 ```sh
+# from crates.io (any platform with Rust)
 cargo install rm4
+
+# Homebrew (macOS, Linux)
+brew install milkway/tap/rm4
+
+# Debian / Ubuntu (x86_64): the .deb of the latest release
+sudo dpkg -i rm4_*_amd64.deb
 ```
+
+The [latest release](https://github.com/milkway/rm4/releases/latest) also
+has the command as a single file: Linux (static, x86_64), macOS (arm64,
+x86_64) and Windows (x86_64, `rm4.exe` in a `.zip`). The command is `rm4`,
+so it sits next to the system's `m4` without replacing it.
 
 Documentation: https://milkway.github.io/rm4/
 
