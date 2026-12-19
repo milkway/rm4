@@ -1,0 +1,135 @@
+name: release
+
+# Builds the `rm4` command for Linux (x86_64, static musl; also as a .deb),
+# macOS (arm64, x86_64) and Windows (x86_64) and attaches the files to the
+# GitHub release of a tag. The Homebrew formula (milkway/homebrew-tap,
+# Formula/rm4.rb) downloads the archives.
+#
+#   push of a tag v*            build, create the release if it is not
+#                               there, upload
+#   workflow_dispatch, no tag   build only: proves the matrix compiles
+#   workflow_dispatch, tag=vX   build that tag and upload to its release
+#   pull request that touches   build only
+#   this file
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: [".github/workflows/release.yml"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "An existing tag to build and attach to (empty: build only)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+
+jobs:
+  binaries:
+    name: rm4 (${{ matrix.target }})
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # musl: fully static, independent of the runner's glibc.
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          - { os: macos-15, target: aarch64-apple-darwin }
+          - { os: macos-15, target: x86_64-apple-darwin }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG || github.sha }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Install the musl toolchain
+        if: contains(matrix.target, 'musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build
+        run: cargo build --release --locked --bin rm4 --target ${{ matrix.target }}
+      - name: Smoke test
+        shell: bash
+        # The x86_64 macOS binary is cross-compiled on an arm64 runner
+        # and runs there under Rosetta.
+        run: |
+          printf '%s\n' 'define(`hello'"'"', `Hello, $1!'"'"')hello(`world'"'"')' > "$RUNNER_TEMP/t.m4"
+          out=$("target/${{ matrix.target }}/release/rm4" "$RUNNER_TEMP/t.m4")
+          echo "$out"
+          test "$out" = "Hello, world!"
+      - name: Archive
+        if: runner.os != 'Windows'
+        run: |
+          tar -czf "rm4-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" rm4
+          shasum -a 256 "rm4-${{ matrix.target }}.tar.gz" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Archive (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          7z a "rm4-${{ matrix.target }}.zip" "./target/${{ matrix.target }}/release/rm4.exe"
+          sha256sum "rm4-${{ matrix.target }}.zip" | tee -a "$GITHUB_STEP_SUMMARY"
+      # The .deb carries the static musl binary: it installs on any
+      # x86_64 Debian or Ubuntu, whatever its glibc. Built by hand with
+      # dpkg-deb, so a tag older than this workflow packages as well.
+      - name: Debian package
+        if: contains(matrix.target, 'musl')
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "rm4") | .version')
+          root="$RUNNER_TEMP/deb"
+          mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/usr/share/doc/rm4"
+          install -m 755 "target/${{ matrix.target }}/release/rm4" "$root/usr/bin/rm4"
+          install -m 644 README.md "$root/usr/share/doc/rm4/README.md"
+          install -m 644 LICENSE "$root/usr/share/doc/rm4/copyright"
+          cat > "$root/DEBIAN/control" <<CONTROL
+          Package: rm4
+          Version: $version
+          Architecture: amd64
+          Maintainer: André Leite <leite@castlab.org>
+          Section: interpreters
+          Priority: optional
+          Homepage: https://milkway.github.io/rm4/
+          Description: m4 macro processor, compatible with GNU m4 1.4
+           rm4 is an implementation of the m4 macro processor in Rust, as a
+           command (rm4) and a library. It does not replace the system's m4:
+           the command has its own name.
+          CONTROL
+          dpkg-deb --build --root-owner-group "$root" "rm4_${version}_amd64.deb"
+          dpkg-deb --info "rm4_${version}_amd64.deb"
+          sudo dpkg -i "rm4_${version}_amd64.deb"
+          test "$(/usr/bin/rm4 "$RUNNER_TEMP/t.m4")" = "Hello, world!"
+          shasum -a 256 rm4_*.deb | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rm4-${{ matrix.target }}
+          path: |
+            rm4-${{ matrix.target }}.tar.gz
+            rm4-${{ matrix.target }}.zip
+            rm4_*.deb
+          if-no-files-found: error
+
+  release:
+    name: attach to the release
+    if: inputs.tag != '' || startsWith(github.ref, 'refs/tags/')
+    needs: binaries
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "rm4 ${TAG#v}" --generate-notes
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber rm4-*.tar.gz rm4-*.zip rm4_*.deb
+          shasum -a 256 rm4-*.tar.gz rm4-*.zip rm4_*.deb | tee -a "$GITHUB_STEP_SUMMARY"
