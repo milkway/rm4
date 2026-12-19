@@ -5,10 +5,14 @@ name: release
 # GitHub release of a tag. The Homebrew formula (milkway/homebrew-tap,
 # Formula/rm4.rb) downloads the archives.
 #
-#   push of a tag v*            build, create the release if it is not
-#                               there, upload
+#   push of a tag v*            build, then create the release with the
+#                               files (or add the ones it lacks)
 #   workflow_dispatch, no tag   build only: proves the matrix compiles
-#   workflow_dispatch, tag=vX   build that tag and upload to its release
+#   workflow_dispatch, tag=vX   build that tag and add to its release the
+#                               files it lacks
+#
+# A file a release already has is never replaced: the Homebrew formula pins
+# its checksum, and a rebuild of the same source has another one.
 #   pull request that touches   build only
 #   this file
 on:
@@ -27,7 +31,9 @@ permissions:
   contents: read
 
 env:
-  TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+  # The tag to publish to: the one pushed, or the one typed in. Empty on a
+  # build-only run, whatever ref it was started from.
+  TAG: ${{ (github.event_name == 'push' && github.ref_name) || (github.event_name == 'workflow_dispatch' && inputs.tag) || '' }}
 
 jobs:
   binaries:
@@ -46,7 +52,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG || github.sha }}
+          # A typed tag is read as a tag, never as a branch of that name.
+          ref: ${{ (github.event_name == 'workflow_dispatch' && inputs.tag != '' && format('refs/tags/{0}', inputs.tag)) || github.sha }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -54,6 +61,10 @@ jobs:
         if: contains(matrix.target, 'musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - name: Build
+        # Windows: the C runtime is linked in, so rm4.exe starts on a
+        # machine with no Visual C++ Redistributable.
+        env:
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
         run: cargo build --release --locked --bin rm4 --target ${{ matrix.target }}
       - name: Smoke test
         shell: bash
@@ -67,13 +78,17 @@ jobs:
       - name: Archive
         if: runner.os != 'Windows'
         run: |
-          tar -czf "rm4-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" rm4
+          mkdir pkg
+          cp "target/${{ matrix.target }}/release/rm4" LICENSE pkg/
+          tar -czf "rm4-${{ matrix.target }}.tar.gz" -C pkg rm4 LICENSE
           shasum -a 256 "rm4-${{ matrix.target }}.tar.gz" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Archive (Windows)
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          7z a "rm4-${{ matrix.target }}.zip" "./target/${{ matrix.target }}/release/rm4.exe"
+          mkdir pkg
+          cp "target/${{ matrix.target }}/release/rm4.exe" LICENSE pkg/
+          (cd pkg && 7z a "../rm4-${{ matrix.target }}.zip" rm4.exe LICENSE)
           sha256sum "rm4-${{ matrix.target }}.zip" | tee -a "$GITHUB_STEP_SUMMARY"
       # The .deb carries the static musl binary: it installs on any
       # x86_64 Debian or Ubuntu, whatever its glibc. Built by hand with
@@ -116,7 +131,7 @@ jobs:
 
   release:
     name: attach to the release
-    if: inputs.tag != '' || startsWith(github.ref, 'refs/tags/')
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     needs: binaries
     runs-on: ubuntu-latest
     permissions:
@@ -129,7 +144,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "rm4 ${TAG#v}" --generate-notes
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber rm4-*.tar.gz rm4-*.zip rm4_*.deb
           shasum -a 256 rm4-*.tar.gz rm4-*.zip rm4_*.deb | tee -a "$GITHUB_STEP_SUMMARY"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # The release appears with its files, not before them.
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "rm4 ${TAG#v}" --generate-notes rm4-*.tar.gz rm4-*.zip rm4_*.deb
+            exit 0
+          fi
+          have=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name')
+          for f in rm4-*.tar.gz rm4-*.zip rm4_*.deb; do
+            if printf '%s\n' "$have" | grep -qxF "$f"; then
+              echo "kept as published: $f" | tee -a "$GITHUB_STEP_SUMMARY"
+            else
+              gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "$f"
+            fi
+          done
