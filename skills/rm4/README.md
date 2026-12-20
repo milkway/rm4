@@ -23,14 +23,10 @@ answers.
 
 The skill has no hooks, no MCP server and no network access of its own. It asks Claude to
 run the `rm4` command line program, which you install yourself (Homebrew, a `.deb`,
-`cargo install rm4`, or a binary from the releases page); GNU `m4` works for nearly
+the crate `rm4` on crates.io, or a binary from the releases page of `milkway/rm4`); GNU `m4` works for nearly
 everything in it too. m4 reads the files you name and writes text. Its `syscmd` and
 `esyscmd` macros run shell commands when a source uses them, as in any m4: read a source
 you did not write before expanding it, or use the library with a host that refuses them.
-
-## Install
-
-In Claude Code: `/plugin marketplace add milkway/rpic-lang`, then `/plugin install rm4-macros@milkway`.
 
 ## Credits and licence
 
