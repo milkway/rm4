@@ -129,7 +129,7 @@ usual surprises, Circuit_macros sources, and m4 embedded in a program.
 ```sh
 # Claude Code, from the marketplace kept in the rpic repository
 /plugin marketplace add milkway/rpic-lang
-/plugin install rm4@milkway
+/plugin install rm4-macros@milkway
 
 # without the plugin system: the folder is the skill
 git clone --depth 1 https://github.com/milkway/rm4
