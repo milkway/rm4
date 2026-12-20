@@ -17,7 +17,7 @@ use rm4::{MemoryHost, Options, Processor};
 fn main() -> Result<(), String> {
     // one call: no files, no commands
     let out = rm4::expand_str("define(`hi', `Hello, $1.')hi(`world')")?;
-    assert_eq!(out, "Hello, world.");
+    // out is "Hello, world."
 
     // a session: files handed in, a limit on the work
     let mut host = MemoryHost::default();
@@ -28,8 +28,7 @@ fn main() -> Result<(), String> {
     m4.process_file("lib.m4")?;               // a file the host serves
     m4.process("page", b"twice(NAME)\n");     // text, with the name diagnostics use
     let status = m4.finish();                 // m4wrap text, diversions, exit status
-    assert_eq!(status, 0);
-    assert_eq!(host.stdout, b"AdaAda\n");     // host.stderr holds the diagnostics
+    // status is 0 and host.stdout holds b"AdaAda\n"; host.stderr holds the diagnostics
     Ok(())
 }
 ```
