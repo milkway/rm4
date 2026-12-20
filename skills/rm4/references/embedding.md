@@ -16,8 +16,8 @@ use rm4::{MemoryHost, Options, Processor};
 
 fn main() -> Result<(), String> {
     // one call: no files, no commands
-    let out = rm4::expand_str("define(`hi', `Hello, $1!')hi(`world')")?;
-    assert_eq!(out, "Hello, world!");
+    let out = rm4::expand_str("define(`hi', `Hello, $1.')hi(`world')")?;
+    assert_eq!(out, "Hello, world.");
 
     // a session: files handed in, a limit on the work
     let mut host = MemoryHost::default();

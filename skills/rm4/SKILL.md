@@ -34,12 +34,12 @@ same sources (GNU m4 1.4; macOS ships an older one that fails on some).
 ## 2. The five rules that explain most surprises
 
 ```m4
-define(`greet', `Hello, $1!')dnl
+define(`greet', `Hello, $1.')dnl
 greet(`world')
 ```
 
 ```output
-Hello, world!
+Hello, world.
 ```
 
 1. **Quotes are `` ` `` and `'`**, and they nest. Quote every argument of `define`:
