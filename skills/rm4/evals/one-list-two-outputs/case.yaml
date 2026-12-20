@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: one-list-two-outputs
+expected_outcome: |
+  One .m4 source in which the three servers are listed once, and whose expansion with rm4 gives an /etc/hosts block with the three machines and an nginx upstream block with only web1 and web2; the answer shows the output and the command.

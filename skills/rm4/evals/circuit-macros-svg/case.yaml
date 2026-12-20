@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: circuit-macros-svg
+expected_outcome: |
+  A Circuit_macros source of an RC low-pass (source, resistor, capacitor, labels in TeX with $+$ and $-$ for the polarity), expanded with rm4 using svg.m4 and the Circuit_macros directory, drawn to SVG with rpic -t, and looked at as a PNG; the answer gives the two commands.

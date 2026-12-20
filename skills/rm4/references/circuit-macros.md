@@ -6,9 +6,9 @@ into **pic**; a pic processor (dpic, rpic) draws it. rm4 does the m4 half and gi
 same text as GNU m4.
 
 ```sh
-rm4 -I "$CM" svg.m4 fig.m4 > fig.pic          # for an SVG processor
-rm4 -I "$CM" svg.m4 fig.m4 | rpic -t > fig.svg   # … drawn by rpic, $…$ labels typeset
-rm4 -I "$CM" svg.m4 fig.m4 | dpic -v > fig.svg
+rm4 -I "$CM" svg.m4 fig.m4 | rpic -t > fig.svg   # SVG: the default; $…$ labels typeset
+rm4 -I "$CM" svg.m4 fig.m4 > fig.pic          # the pic text, to keep or to read
+rm4 -I "$CM" svg.m4 fig.m4 | dpic -v > fig.svg   # dpic: no TeX in SVG, labels drawn as typed
 rm4 -I "$CM" pgf.m4 fig.m4 | dpic -g > fig.tex   # TikZ/PGF for LaTeX
 ```
 
@@ -45,6 +45,9 @@ Origin: Here
   `-` is a hyphen). With `svg.m4` they reach the pic processor as
   strings: `rpic -t` typesets them; plain `rpic` and `dpic -v` draw the characters as
   written (`v_i`, or the dollars too). With `pgf.m4` LaTeX typesets them.
+  So an SVG is drawn with `rpic -t`. Do not trade the TeX labels for `svg_sub(…)`, a
+  Unicode minus or plain letters to suit `dpic -v`: use dpic for SVG only when the user
+  asks for dpic, and say then that the labels are not typeset.
 - **Look at the drawing** before delivering: `rsvg-convert -z 3 -b white fig.svg -o
   fig.png` and read the PNG. Labels on top of a symbol (`clabel` on a capacitor) and
   missing junction dots only show there.
