@@ -2,7 +2,7 @@
 """Expand every ```m4 block of the skill with the real rm4 and compare the result with
 the ```output block that follows it, byte for byte.
 
-    python3 scripts/check_snippets.py
+    python3 .github/scripts/check_skill_snippets.py
 
 An ```m4 block with no ```output block after it only has to expand without an
 error. A fence marked `skip` is left alone; `-P` and other single flags after the
@@ -11,7 +11,7 @@ the examples against GNU m4).
 """
 import os, pathlib, re, subprocess, sys
 
-here = pathlib.Path(__file__).resolve().parent.parent
+here = pathlib.Path(__file__).resolve().parents[2] / "skills" / "rm4"
 docs = [here / "SKILL.md"] + sorted((here / "references").glob("*.md"))
 fence = re.compile(r"^```(m4|output)([^\n]*)\n(.*?)^```[ \t]*$", re.M | re.S)
 rm4 = os.environ.get("RM4", "rm4")

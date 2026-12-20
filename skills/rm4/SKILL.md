@@ -3,7 +3,7 @@ name: rm4
 description: Write, run and debug m4 macros with rm4, an m4 macro processor in Rust compatible with GNU m4 1.4 (command line, Rust library, WebAssembly). Use this skill whenever the user works on an `.m4` file, asks for a text template or code generator in m4, hits an m4 surprise (a word that vanished, a macro that did not expand or expanded twice, "end of file in string", a quoting problem), expands Circuit_macros sources to pic, wants m4 inside a program or in the browser without a shell, or mentions "rm4", "m4", "macro processor", "changequote", "dnl", "divert" — also when they only say "preprocess this file with macros".
 license: BSD-2-Clause
 metadata:
-  version: "0.1"
+  version: "0.2"
 ---
 
 # rm4 — macros in, text out

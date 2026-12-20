@@ -15,8 +15,8 @@ answers.
   feeding several outputs, diversions, strings, files, and the words that bite.
 - `references/circuit-macros.md` — expanding Dwight Aplevich's Circuit_macros for rpic or dpic.
 - `references/embedding.md` — rm4 as a Rust library and as an npm package; untrusted input.
-- `scripts/check_snippets.py` — expands every example and compares it, byte for byte, with
-  the output printed in the skill; the project's CI runs it, and it also passes with GNU m4.
+- Every example is expanded by the project's CI and compared, byte for byte, with the
+  output printed beside it; the examples also pass with GNU m4.
 - `evals/` — three tasks with graders, for `claude plugin eval`.
 
 ## What it needs and what it does on your machine

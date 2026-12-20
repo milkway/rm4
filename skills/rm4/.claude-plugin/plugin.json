@@ -1,7 +1,7 @@
 {
   "name": "rm4",
   "displayName": "rm4 — the m4 macro processor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Write, run and debug m4 macros with rm4, an m4 compatible with GNU m4 1.4: quoting, rescanning, diversions, and Circuit_macros sources.",
   "author": {
     "name": "André Leite",
