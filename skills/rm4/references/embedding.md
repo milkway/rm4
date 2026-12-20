@@ -55,7 +55,7 @@ r.diagnostics;   // warnings, errors and traces, as m4 writes them
 r.status;        // 0; a failing run does not throw
 ```
 
-`npm install @strategicprojects/rm4`. The WebAssembly module has no imports: a macro
+The npm package is `@strategicprojects/rm4`. The WebAssembly module has no imports: a macro
 reads only the `files` given and `syscmd` has nothing to run. Other options:
 `inputs`, `undefine`, `prefixBuiltins`, `traditional`, `synclines`, `quiet`,
 `fatalWarnings`, `nestingLimit`, `debug`, `trace`, `stackDepth`.

@@ -27,8 +27,9 @@ rm4 -P file.m4                        # every builtin is m4_name: safe on prose
 rm4 -E file.m4                        # a warning makes the exit status 1 (use it in CI and in checks; -E -E stops at the first)
 ```
 
-No `rm4`: `brew install milkway/tap/rm4`, `cargo install rm4`, a `.deb` and single
-binaries at https://github.com/milkway/rm4/releases/latest. The system's `m4` reads the
+No `rm4`: do not install it yourself. Tell the user it is missing and point them to
+https://milkway.github.io/rm4/docs/installation (a Homebrew formula in the tap
+`milkway/tap`, the crate `rm4`, a `.deb` and single binaries). The system's `m4` reads the
 same sources (GNU m4 1.4; macOS ships an older one that fails on some).
 
 ## 2. The five rules that explain most surprises
