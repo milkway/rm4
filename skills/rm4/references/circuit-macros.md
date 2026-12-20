@@ -29,7 +29,7 @@ A source looks like this:
 cct_init
 elen = 0.75
 Origin: Here
-   source(up_ elen, AC); llabel(-,$v_i$,+)
+   source(up_ elen, AC); llabel($-$,$v_i$,$+$)
    resistor(right_ elen); llabel(,$R$,)
    dot
    { line right_ elen/2; "$v_o$" ljust }
@@ -41,7 +41,8 @@ Origin: Here
 .PE
 ```
 
-- **Labels are TeX**: write them `$v_i$`. With `svg.m4` they reach the pic processor as
+- **Labels are TeX**: write them `$v_i$`, the polarity signs too (`$-$`, `$+$`: a typed
+  `-` is a hyphen). With `svg.m4` they reach the pic processor as
   strings: `rpic -t` typesets them; plain `rpic` and `dpic -v` draw the characters as
   written (`v_i`, or the dollars too). With `pgf.m4` LaTeX typesets them.
 - **Look at the drawing** before delivering: `rsvg-convert -z 3 -b white fig.svg -o
