@@ -28,10 +28,6 @@ everything in it too. m4 reads the files you name and writes text. Its `syscmd` 
 `esyscmd` macros run shell commands when a source uses them, as in any m4: read a source
 you did not write before expanding it, or use the library with a host that refuses them.
 
-## Install
-
-In Claude Code: `/plugin marketplace add milkway/rpic-lang`, then `/plugin install rm4-macros@milkway`.
-
 ## Credits and licence
 
 m4 is Brian W. Kernighan and Dennis M. Ritchie's; GNU m4 is the reference rm4 is tested
