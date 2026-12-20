@@ -21,14 +21,14 @@ fn main() -> Result<(), String> {
 
     // a session: files handed in, a limit on the work
     let mut host = MemoryHost::default();
-    host.files.insert("lib.m4".into(), b"define(`twice', `$1$1')".to_vec());
+    host.files.insert("lib.m4".into(), b"define(`twice', `$1 $1')".to_vec());
     let options = Options { call_limit: 1_000_000, ..Options::default() };
     let mut m4 = Processor::new(&mut host, &options);
     m4.define("NAME", "Ada");                 // -D
     m4.process_file("lib.m4")?;               // a file the host serves
     m4.process("page", b"twice(NAME)\n");     // text, with the name diagnostics use
     let status = m4.finish();                 // m4wrap text, diversions, exit status
-    // status is 0 and host.stdout holds b"AdaAda\n"; host.stderr holds the diagnostics
+    // status is 0 and host.stdout holds b"Ada Ada\n"; host.stderr holds the diagnostics
     Ok(())
 }
 ```
@@ -42,7 +42,7 @@ implement `Host` (five methods: `read_file`, `run_command`, `make_temp`, `stdout
 ## JavaScript (browser and Node)
 
 ```js
-import { ready, expand } from '@strategicprojects/rm4';
+import { ready, expand } from PACKAGE;   // the npm package named below, as a string
 await ready();
 const r = expand("include(`colors.m4')The colour is sky.\n", {
   files: { 'lib/colors.m4': "define(`sky', `blue')dnl\n" },
