@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: fix-quoting
+expected_outcome: |
+  A corrected m4 file whose expansion is exactly the three expected lines, with each of the defects explained: newlines left by the definitions, the space before a parenthesis, the unquoted argument split at a comma, the macro call expanded during argument collection, and the # comment copied to the output.

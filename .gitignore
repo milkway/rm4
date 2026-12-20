@@ -1,1 +1,4 @@
 /target
+
+# results of `claude plugin eval`
+skills/*/evals/results/

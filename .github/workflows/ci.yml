@@ -28,7 +28,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           cargo build
-          RM4="$PWD/target/debug/rm4" python3 skills/rm4/scripts/check_snippets.py
+          RM4="$PWD/target/debug/rm4" python3 .github/scripts/check_skill_snippets.py
       - run: cargo check --lib --target wasm32-unknown-unknown
   js:
     runs-on: ubuntu-latest
