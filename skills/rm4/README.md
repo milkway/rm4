@@ -30,7 +30,7 @@ you did not write before expanding it, or use the library with a host that refus
 
 ## Install
 
-In Claude Code: `/plugin marketplace add milkway/rpic-lang`, then `/plugin install rm4@milkway`.
+In Claude Code: `/plugin marketplace add milkway/rpic-lang`, then `/plugin install rm4-macros@milkway`.
 
 ## Credits and licence
 
