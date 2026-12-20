@@ -59,3 +59,25 @@ make M4=rm4                      # or tell the build which m4 to run
 
 What is and is not the same is listed in
 [GNU m4 compatibility](../compatibility/).
+
+## Agent Skill
+
+The repository carries an [Agent Skill](https://agentskills.io),
+[`skills/rm4`](https://github.com/milkway/rm4/tree/main/skills/rm4): it
+teaches a coding agent to write, run and debug m4 — the rules behind m4's
+usual surprises, Circuit_macros sources, and m4 embedded in a program. CI
+expands every example in it and compares the result with the output written
+beside it.
+
+```sh
+# Claude Code: the marketplace kept in the rpic repository
+/plugin marketplace add milkway/rpic-lang
+/plugin install rm4@milkway
+
+# any agent that reads skills from a folder
+git clone --depth 1 https://github.com/milkway/rm4
+cp -r rm4/skills/rm4 ~/.claude/skills/rm4
+```
+
+For claude.ai, zip the `skills/rm4` folder and upload it under
+Customize → Skills.
